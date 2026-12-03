@@ -23,6 +23,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin')
         ->group(function () {
             Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
+            Route::get('/kelas/nama-berikutnya', [AdminKelasController::class, 'previewClassName'])
+                ->name('kelas.next-name');
             Route::get('/kelas', [AdminKelasController::class, 'index'])->name('kelas');
             Route::post('/kelas/{tab}', [AdminKelasController::class, 'store'])
                 ->whereIn('tab', ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'])

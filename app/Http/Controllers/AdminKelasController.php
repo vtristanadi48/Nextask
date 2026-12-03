@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -31,7 +32,27 @@ class AdminKelasController extends Controller
         ]);
         $tab = $filters['tab'] ?? 'guru';
         $search = trim($filters['search'] ?? '');
-        $fields = $this->formFieldsFor($tab);
+        $jurusanOptions = [];
+        $waliKelasOptions = [];
+
+        if ($tab === 'kelas') {
+            $jurusanOptions = Jurusan::query()
+                ->orderBy('kode_jurusan')
+                ->get()
+                ->mapWithKeys(fn (Jurusan $jurusan): array => [
+                    $jurusan->getKey() => $jurusan->kode_jurusan.' - '.$jurusan->nama_jurusan,
+                ])
+                ->all();
+            $waliKelasOptions = GuruProfile::query()
+                ->with('user')
+                ->whereHas('user.role', fn (Builder $query): Builder => $query->where('name', 'guru'))
+                ->get()
+                ->sortBy(fn (GuruProfile $profile): string => $profile->user->name)
+                ->mapWithKeys(fn (GuruProfile $profile): array => [
+                    $profile->getKey() => $profile->user->name.($profile->nip ? ' - NIP '.$profile->nip : ''),
+                ])
+                ->all();
+        }
 
         return view('admin.kelas', [
             'tab' => $tab,
@@ -51,10 +72,27 @@ class AdminKelasController extends Controller
             ][$tab],
             'search' => $search,
             'records' => $this->recordsFor($tab, $search),
-            'formFields' => $fields,
+            'formFields' => $this->formFieldsFor($tab, $jurusanOptions, $waliKelasOptions),
             'mataPelajarans' => $tab === 'guru'
                 ? MataPelajaran::query()->orderBy('nama_mapel')->get()
                 : collect(),
+        ]);
+    }
+
+    public function previewClassName(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tingkat' => ['required', 'string', Rule::in(['X', 'XI', 'XII'])],
+            'jurusan_id' => ['required', 'integer', 'exists:jurusans,id'],
+            'editing_id' => ['nullable', 'integer', 'exists:kelas,id'],
+        ]);
+        $jurusan = Jurusan::query()->findOrFail($data['jurusan_id']);
+        $kelasToIgnore = isset($data['editing_id'])
+            ? Kelas::query()->findOrFail($data['editing_id'])
+            : null;
+
+        return response()->json([
+            'nama_kelas' => $this->nextClassName($data['tingkat'], $jurusan, $kelasToIgnore),
         ]);
     }
 
@@ -68,7 +106,7 @@ class AdminKelasController extends Controller
             match ($tab) {
                 'guru' => $this->createAccount($data, 'guru'),
                 'siswa' => $this->createAccount($data, 'siswa'),
-                'kelas' => Kelas::query()->create($data),
+                'kelas' => $this->createClass($data),
                 'jurusan' => Jurusan::query()->create($data),
                 'mapel' => MataPelajaran::query()->create($data),
             };
@@ -88,6 +126,7 @@ class AdminKelasController extends Controller
             match ($tab) {
                 'guru' => $this->updateAccount($record, $data, 'guru'),
                 'siswa' => $this->updateAccount($record, $data, 'siswa'),
+                'kelas' => $this->updateClass($record, $data),
                 default => $record->update($data),
             };
         });
@@ -149,6 +188,10 @@ class AdminKelasController extends Controller
             'nip.unique' => 'NIP ini sudah terdaftar pada guru lain.',
             'mata_pelajaran_ids.*.distinct' => 'Mata pelajaran tidak boleh dipilih lebih dari sekali.',
             'mata_pelajaran_ids.*.exists' => 'Mata pelajaran yang dipilih tidak tersedia.',
+            'jurusan_id.required' => 'Jurusan wajib dipilih.',
+            'jurusan_id.exists' => 'Jurusan yang dipilih tidak tersedia.',
+            'wali_kelas_id.exists' => 'Wali kelas yang dipilih tidak tersedia.',
+            'tingkat.in' => 'Tingkat kelas tidak valid.',
         ]);
 
         return $data;
@@ -195,8 +238,21 @@ class AdminKelasController extends Controller
                 'nisn' => ['required', 'digits:10', $profileUniqueRule ?? Rule::unique('siswa_profiles', 'nisn')],
             ],
             'kelas' => [
-                'nama_kelas' => ['required', 'string', 'max:255', $this->uniqueRule('kelas', 'nama_kelas', $record)],
-                'tingkat' => ['required', 'string'],
+                'tingkat' => ['required', 'string', Rule::in(['X', 'XI', 'XII'])],
+                'jurusan_id' => ['required', 'integer', 'exists:jurusans,id'],
+                'wali_kelas_id' => [
+                    'nullable',
+                    'integer',
+                    Rule::exists('guru_profiles', 'id'),
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        if ($value !== null && ! GuruProfile::query()
+                            ->whereKey($value)
+                            ->whereHas('user.role', fn (Builder $query): Builder => $query->where('name', 'guru'))
+                            ->exists()) {
+                            $fail('Wali kelas yang dipilih tidak tersedia.');
+                        }
+                    },
+                ],
             ],
             'jurusan' => [
                 'kode_jurusan' => ['required', 'string', 'max:30', $this->uniqueRule('jurusans', 'kode_jurusan', $record)],
@@ -218,6 +274,67 @@ class AdminKelasController extends Controller
         }
 
         return $rule;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function createClass(array $data): void
+    {
+        $jurusan = Jurusan::query()->lockForUpdate()->findOrFail($data['jurusan_id']);
+        $data['nama_kelas'] = $this->nextClassName($data['tingkat'], $jurusan);
+
+        Kelas::query()->create($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function updateClass(EloquentModel $record, array $data): void
+    {
+        if (! $record instanceof Kelas) {
+            abort(404);
+        }
+
+        $kelas = Kelas::query()->lockForUpdate()->findOrFail($record->getKey());
+        $sameClassGroup = $kelas->tingkat === $data['tingkat']
+            && (int) $kelas->jurusan_id === (int) $data['jurusan_id'];
+
+        if ($sameClassGroup) {
+            $data['nama_kelas'] = $kelas->nama_kelas;
+        } else {
+            $jurusan = Jurusan::query()->lockForUpdate()->findOrFail($data['jurusan_id']);
+            $data['nama_kelas'] = $this->nextClassName($data['tingkat'], $jurusan, $kelas);
+        }
+
+        $kelas->update($data);
+    }
+
+    private function nextClassName(string $tingkat, Jurusan $jurusan, ?Kelas $kelasToIgnore = null): string
+    {
+        $prefix = $tingkat.' '.$jurusan->kode_jurusan;
+        $names = Kelas::query()
+            ->where('tingkat', $tingkat)
+            ->where('jurusan_id', $jurusan->getKey())
+            ->pluck('nama_kelas');
+        $highestNumber = 0;
+
+        foreach ($names as $name) {
+            if (preg_match('/^'.preg_quote($prefix, '/').' (\d+)$/', $name, $matches) === 1) {
+                $highestNumber = max($highestNumber, (int) $matches[1]);
+            }
+        }
+
+        do {
+            $candidate = $prefix.' '.++$highestNumber;
+            $existingClass = Kelas::query()->where('nama_kelas', $candidate);
+
+            if ($kelasToIgnore !== null) {
+                $existingClass->where($kelasToIgnore->getKeyName(), '<>', $kelasToIgnore->getKey());
+            }
+        } while ($existingClass->exists());
+
+        return $candidate;
     }
 
     private function createAccount(array $data, string $roleName): void
@@ -332,7 +449,10 @@ class AdminKelasController extends Controller
                         ->orWhere('tingkat', 'like', $pattern)
                         ->orWhereHas('jurusan', fn (Builder $jurusan): Builder => $jurusan
                             ->where('nama_jurusan', 'like', $pattern)
-                            ->orWhere('kode_jurusan', 'like', $pattern)),
+                            ->orWhere('kode_jurusan', 'like', $pattern))
+                        ->orWhereHas('waliKelas', fn (Builder $waliKelas): Builder => $waliKelas
+                            ->where('nip', 'like', $pattern)
+                            ->orWhereHas('user', fn (Builder $user): Builder => $user->where('name', 'like', $pattern))),
                     'jurusan' => $query
                         ->where('nama_jurusan', 'like', $pattern)
                         ->orWhere('kode_jurusan', 'like', $pattern),
@@ -351,7 +471,7 @@ class AdminKelasController extends Controller
     /**
      * @return array<int, array{name: string, label: string, type: string, required?: bool, options?: array<int|string, string>, placeholder?: string}>
      */
-    private function formFieldsFor(string $tab): array
+    private function formFieldsFor(string $tab, array $jurusanOptions = [], array $waliKelasOptions = []): array
     {
         return match ($tab) {
             'guru' => [
@@ -369,8 +489,10 @@ class AdminKelasController extends Controller
                 ['name' => 'password', 'label' => 'Kata Sandi', 'type' => 'password', 'required' => true],
             ],
             'kelas' => [
-                ['name' => 'nama_kelas', 'label' => 'Nama Kelas', 'type' => 'text', 'required' => true, 'placeholder' => 'Contoh: X RPL 1'],
                 ['name' => 'tingkat', 'label' => 'Tingkat', 'type' => 'select', 'required' => true, 'options' => ['X' => 'X', 'XI' => 'XI', 'XII' => 'XII']],
+                ['name' => 'jurusan_id', 'label' => 'Jurusan', 'type' => 'select', 'required' => true, 'options' => $jurusanOptions],
+                ['name' => 'nama_kelas', 'label' => 'Nama Kelas', 'type' => 'text', 'required' => true, 'placeholder' => 'Nama kelas otomatis'],
+                ['name' => 'wali_kelas_id', 'label' => 'Wali Kelas', 'type' => 'select', 'options' => $waliKelasOptions],
             ],
             'jurusan' => [
                 ['name' => 'kode_jurusan', 'label' => 'Kode Jurusan', 'type' => 'text', 'required' => true],

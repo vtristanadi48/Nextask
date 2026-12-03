@@ -95,7 +95,7 @@
             </header>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-left text-sm">
+                <table class="w-full min-w-[900px] text-left text-sm">
                     <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
                             @if ($tab === 'guru')
@@ -108,9 +108,10 @@
                                 <th class="px-4 py-3">Kelas</th>
                             @elseif ($tab === 'kelas')
                                 <th class="px-5 py-3 sm:px-6">Nama Kelas</th>
+                                <th class="px-4 py-3">Tingkat</th>
                                 <th class="px-4 py-3">Jurusan</th>
                                 <th class="px-4 py-3">Wali Kelas</th>
-                                <th class="px-4 py-3">Siswa</th>
+                                <th class="px-4 py-3">Jumlah Siswa</th>
                             @elseif ($tab === 'jurusan')
                                 <th class="px-5 py-3 sm:px-6">Kode Jurusan</th>
                                 <th class="px-4 py-3">Nama Jurusan</th>
@@ -149,6 +150,8 @@
                                     'kelas' => [
                                         'nama_kelas' => $record->nama_kelas,
                                         'tingkat' => $record->tingkat,
+                                        'jurusan_id' => $record->jurusan_id,
+                                        'wali_kelas_id' => $record->wali_kelas_id,
                                     ],
                                     'jurusan' => [
                                         'kode_jurusan' => $record->kode_jurusan,
@@ -185,14 +188,30 @@
                                     <td class="px-4 py-4 text-slate-600">{{ $record->siswaProfile?->nisn ?: '—' }}</td>
                                     <td class="px-4 py-4 text-slate-600">{{ $record->siswaProfile?->kelas?->nama_kelas ?: 'Belum ditempatkan' }}</td>
                                 @elseif ($tab === 'kelas')
-                                    <td class="px-5 py-4 sm:px-6">
-                                        <span class="flex flex-col gap-1">
-                                            <span class="font-semibold text-slate-800">{{ $record->nama_kelas }}</span>
-                                            <span class="text-xs text-slate-500">Tingkat {{ $record->tingkat }}</span>
-                                        </span>
+                                    <td class="px-5 py-4 font-semibold text-slate-800 sm:px-6">{{ $record->nama_kelas }}</td>
+                                    <td class="px-4 py-4 text-slate-600">{{ $record->tingkat }}</td>
+                                    <td class="px-4 py-4 text-slate-600">
+                                        @if ($record->jurusan)
+                                            <span class="flex flex-col gap-1">
+                                                <span class="font-semibold text-slate-800">{{ $record->jurusan->kode_jurusan }}</span>
+                                                <span class="text-xs text-slate-500">{{ $record->jurusan->nama_jurusan }}</span>
+                                            </span>
+                                        @else
+                                            <span class="text-slate-500">Belum diatur</span>
+                                        @endif
                                     </td>
-                                    <td class="px-4 py-4 text-slate-500">{{ $record->jurusan?->nama_jurusan ?: 'Belum diatur' }}</td>
-                                    <td class="px-4 py-4 text-slate-500">{{ $record->waliKelas?->user?->name ?: 'Belum diatur' }}</td>
+                                    <td class="px-4 py-4 text-slate-600">
+                                        @if ($record->waliKelas?->user)
+                                            <span class="flex flex-col gap-1">
+                                                <span class="font-medium text-slate-800">{{ $record->waliKelas->user->name }}</span>
+                                                @if ($record->waliKelas->nip)
+                                                    <span class="text-xs text-slate-500">NIP {{ $record->waliKelas->nip }}</span>
+                                                @endif
+                                            </span>
+                                        @else
+                                            <span class="text-slate-500">Belum diatur</span>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-4 text-slate-600">{{ $record->siswa_profiles_count }}</td>
                                 @elseif ($tab === 'jurusan')
                                     <td class="px-5 py-4 font-semibold text-slate-800 sm:px-6">{{ $record->kode_jurusan }}</td>
@@ -265,7 +284,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td class="px-6 py-12 text-center" colspan="{{ $tab === 'kelas' ? 5 : 4 }}">
+                                <td class="px-6 py-12 text-center" colspan="{{ $tab === 'kelas' ? 6 : 4 }}">
                                     <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-slate-100 text-slate-500" aria-hidden="true">
                                         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                                             <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h4"/>
@@ -296,6 +315,7 @@
             id="record-form"
             data-store-url="{{ $storeUrl }}"
             data-update-url="{{ $updateUrlTemplate }}"
+            data-class-name-url="{{ $tab === 'kelas' ? route('admin.kelas.next-name') : '' }}"
             data-tab-label="{{ $tabLabel }}"
             data-failed-edit-id="{{ old('editing_id', '') }}"
             data-old-values="{{ json_encode(old(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
@@ -318,8 +338,7 @@
                 @foreach ($formFields as $field)
                     @php
                         $isFullWidth = $field['type'] === 'password'
-                            || $field['type'] === 'checkboxes'
-                            || $field['name'] === 'nama_kelas';
+                            || $field['type'] === 'checkboxes';
                         $isPassword = $field['type'] === 'password';
                     @endphp
                     <div class="flex flex-col gap-1.5 {{ $isFullWidth ? 'sm:col-span-2' : '' }}">
@@ -376,7 +395,7 @@
                                     name="{{ $field['name'] }}"
                                     @if ($field['required'] ?? false) required @endif
                                 >
-                                    <option value="">Pilih {{ strtolower($field['label']) }}</option>
+                                    <option value="">{{ $field['name'] === 'wali_kelas_id' ? 'Belum diatur' : 'Pilih '.strtolower($field['label']) }}</option>
                                     @foreach ($field['options'] ?? [] as $optionValue => $optionLabel)
                                         <option value="{{ $optionValue }}" @selected((string) old($field['name']) === (string) $optionValue)>{{ $optionLabel }}</option>
                                     @endforeach
@@ -391,9 +410,14 @@
                                     placeholder="{{ $field['placeholder'] ?? 'Masukkan '.$field['label'] }}"
                                     @if ($field['name'] === 'nisn') inputmode="numeric" maxlength="10" @endif
                                     @if ($field['name'] === 'nip') inputmode="numeric" minlength="18" maxlength="18" @endif
+                                    @if ($field['name'] === 'nama_kelas') readonly data-class-name-input @endif
                                     @if ($field['required'] ?? false) required @endif
                                     @if ($isPassword) autocomplete="new-password" @endif
                                 >
+                            @endif
+                            @if ($field['name'] === 'nama_kelas')
+                                <p class="text-xs text-slate-500">Nama kelas dibuat secara otomatis berdasarkan tingkat dan jurusan yang dipilih.</p>
+                                <p class="text-xs font-medium text-rose-600" role="status" aria-live="polite" data-class-name-status></p>
                             @endif
                             @error($field['name'])
                                 <p class="text-xs font-medium text-rose-600">{{ $message }}</p>
@@ -473,9 +497,81 @@
             const editingId = document.querySelector('#record-form-editing-id');
             const updateUrlTemplate = form.dataset.updateUrl;
             const tabLabel = form.dataset.tabLabel;
-            const openForm = (button) => {
+            const classNameInput = form.querySelector('[data-class-name-input]');
+            const classLevelSelect = form.querySelector('[name="tingkat"]');
+            const classJurusanSelect = form.querySelector('[name="jurusan_id"]');
+            const classNameStatus = form.querySelector('[data-class-name-status]');
+            let originalClassValues = null;
+            let classNameRequestController = null;
+            let classNameRequestVersion = 0;
+
+            const updateClassName = async () => {
+                if (!classNameInput || !classLevelSelect || !classJurusanSelect) {
+                    return;
+                }
+
+                const requestVersion = ++classNameRequestVersion;
+                classNameRequestController?.abort();
+                classNameRequestController = null;
+
+                const tingkat = classLevelSelect.value;
+                const jurusanId = classJurusanSelect.value;
+
+                if (originalClassValues
+                    && tingkat === originalClassValues.tingkat
+                    && jurusanId === originalClassValues.jurusan_id) {
+                    classNameInput.value = originalClassValues.nama_kelas;
+                    classNameStatus.textContent = '';
+                    return;
+                }
+
+                if (!tingkat || !jurusanId) {
+                    classNameInput.value = '';
+                    classNameStatus.textContent = '';
+                    return;
+                }
+
+                const controller = new AbortController();
+                classNameRequestController = controller;
+                classNameInput.value = '';
+                classNameStatus.textContent = 'Nama kelas sedang ditentukan...';
+
+                const query = new URLSearchParams({ tingkat, jurusan_id: jurusanId });
+                if (editingId.value) {
+                    query.set('editing_id', editingId.value);
+                }
+
+                try {
+                    const response = await fetch(`${form.dataset.classNameUrl}?${query}`, {
+                        headers: { Accept: 'application/json' },
+                        signal: controller.signal,
+                    });
+                    const result = await response.json();
+
+                    if (!response.ok || typeof result.nama_kelas !== 'string') {
+                        throw new Error('Nama kelas tidak dapat dibuat.');
+                    }
+
+                    if (requestVersion !== classNameRequestVersion) {
+                        return;
+                    }
+
+                    classNameInput.value = result.nama_kelas;
+                    classNameStatus.textContent = '';
+                } catch (error) {
+                    if (error.name === 'AbortError' || requestVersion !== classNameRequestVersion) {
+                        return;
+                    }
+
+                    classNameInput.value = '';
+                    classNameStatus.textContent = 'Nama kelas tidak dapat dibuat. Silakan coba kembali.';
+                }
+            };
+
+            const openForm = (button, submittedValues = null) => {
                 const recordId = button.dataset.recordId || '';
                 const record = button.dataset.record ? JSON.parse(button.dataset.record) : {};
+                const values = submittedValues ?? record;
                 const editing = recordId !== '';
 
                 form.action = editing ? updateUrlTemplate.replace('__record__', recordId) : form.dataset.storeUrl;
@@ -483,6 +579,11 @@
                 methodField.disabled = !editing;
                 editingId.value = editing ? recordId : '';
                 formTitle.textContent = `${editing ? 'Edit' : 'Tambah'} Data ${tabLabel}`;
+                originalClassValues = editing && classNameInput ? {
+                    tingkat: record.tingkat ?? '',
+                    jurusan_id: String(record.jurusan_id ?? ''),
+                    nama_kelas: record.nama_kelas ?? '',
+                } : null;
 
                 form.querySelectorAll('[name]').forEach((field) => {
                     if (field.name === '_token' || field.name === '_method' || field.name === 'editing_id') {
@@ -493,14 +594,14 @@
                         return;
                     }
 
-                    field.value = record[field.name] ?? '';
+                    field.value = values[field.name] ?? '';
 
                     if (field.name === 'password') {
                         field.required = !editing;
                     }
                 });
 
-                const selectedSubjectIds = new Set((record.mata_pelajaran_ids || []).map(String));
+                const selectedSubjectIds = new Set((values.mata_pelajaran_ids || []).map(String));
                 form.querySelectorAll('[data-subject-checkbox]').forEach((checkbox) => {
                     checkbox.checked = selectedSubjectIds.has(checkbox.value);
                 });
@@ -514,12 +615,16 @@
                     marker.hidden = editing && marker.closest('label').htmlFor === 'field-password';
                 });
 
+                updateClassName();
                 formDialog.showModal();
             };
 
             document.querySelectorAll('[data-open-form]').forEach((button) => {
                 button.addEventListener('click', () => openForm(button));
             });
+
+            classLevelSelect?.addEventListener('change', updateClassName);
+            classJurusanSelect?.addEventListener('change', updateClassName);
 
             document.querySelectorAll('[data-close-dialog]').forEach((button) => {
                 button.addEventListener('click', () => button.closest('dialog').close());
@@ -614,7 +719,7 @@
                         .find((button) => button.dataset.recordId === failedEditId);
 
                     if (failedEditButton) {
-                        const editRecord = JSON.parse(failedEditButton.dataset.record);
+                        const editValues = JSON.parse(failedEditButton.dataset.record);
                         form.querySelectorAll('[name]').forEach((field) => {
                             if (['_token', '_method', 'editing_id'].includes(field.name)) {
                                 return;
@@ -624,17 +729,15 @@
                                 return;
                             }
 
-                            editRecord[field.name] = oldValues[field.name] ?? '';
+                            editValues[field.name] = oldValues[field.name] ?? '';
                         });
-                        editRecord.mata_pelajaran_ids = oldValues.mata_pelajaran_ids ?? [];
-                        failedEditButton.dataset.record = JSON.stringify(editRecord);
-                        openForm(failedEditButton);
+                        editValues.mata_pelajaran_ids = oldValues.mata_pelajaran_ids ?? [];
+                        openForm(failedEditButton, editValues);
                     }
                 } else {
                     const failedCreateButton = document.querySelector('[data-open-form]:not([data-record-id])');
                     if (failedCreateButton) {
-                        failedCreateButton.dataset.record = JSON.stringify(oldValues);
-                        openForm(failedCreateButton);
+                        openForm(failedCreateButton, oldValues);
                     }
                 }
             }

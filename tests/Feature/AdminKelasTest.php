@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\GuruKelasMapel;
-use App\Models\GuruProfile;
 use App\Models\Jurusan;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
@@ -58,6 +57,11 @@ class AdminKelasTest extends TestCase
         $this->actingAs($student)
             ->get(route('admin.kelas'))
             ->assertForbidden();
+
+        $this->getJson(route('admin.kelas.next-name', [
+            'tingkat' => 'X',
+            'jurusan_id' => 1,
+        ]))->assertForbidden();
     }
 
     public function test_admin_can_create_update_and_delete_a_teacher_account_with_its_profile(): void
@@ -499,35 +503,42 @@ class AdminKelasTest extends TestCase
         $subject = MataPelajaran::query()->where('kode_mapel', 'MTK')->firstOrFail();
 
         $this->post(route('admin.kelas.store', ['tab' => 'kelas']), [
-            'nama_kelas' => 'X RPL 1',
+            'nama_kelas' => 'Nama yang dikirim tidak digunakan',
             'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
         ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']));
 
         $class = Kelas::query()->where('nama_kelas', 'X RPL 1')->firstOrFail();
         $this->assertDatabaseHas('kelas', [
             'id' => $class->getKey(),
-            'jurusan_id' => null,
+            'jurusan_id' => $jurusan->getKey(),
             'wali_kelas_id' => null,
         ]);
 
         $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $class->getKey()]), [
-            'nama_kelas' => 'XI RPL 1',
+            'nama_kelas' => 'Nama yang dikirim tidak digunakan',
             'tingkat' => 'XI',
+            'jurusan_id' => $jurusan->getKey(),
         ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']));
 
         $this->assertDatabaseHas('kelas', [
             'id' => $class->getKey(),
             'nama_kelas' => 'XI RPL 1',
             'tingkat' => 'XI',
-            'jurusan_id' => null,
+            'jurusan_id' => $jurusan->getKey(),
             'wali_kelas_id' => null,
         ]);
 
         $this->get(route('admin.kelas', ['tab' => 'kelas']))
             ->assertOk()
-            ->assertSee('Belum diatur')
-            ->assertDontSee('name="jurusan_id"', false)
-            ->assertDontSee('name="wali_kelas_id"', false);
+            ->assertSee('name="jurusan_id"', false)
+            ->assertSee('name="wali_kelas_id"', false)
+            ->assertSee('Nama kelas dibuat secara otomatis berdasarkan tingkat dan jurusan yang dipilih.')
+            ->assertSee('Jumlah Siswa');
+        $this->get(route('admin.kelas', ['tab' => 'jurusan']))
+            ->assertOk()
+            ->assertSee('Jumlah Kelas')
+            ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
 
         $this->put(route('admin.kelas.update', ['tab' => 'mapel', 'id' => $subject->getKey()]), [
             'kode_mapel' => 'MTK',
@@ -548,30 +559,185 @@ class AdminKelasTest extends TestCase
         $this->assertDatabaseMissing('jurusans', ['id' => $jurusan->getKey()]);
     }
 
-    public function test_class_store_ignores_jurusan_and_homeroom_inputs(): void
+    public function test_class_names_are_generated_and_jurusan_homeroom_and_student_count_are_connected(): void
     {
         $admin = User::factory()->withRole('admin')->create();
-        $adminProfile = GuruProfile::query()->create([
-            'user_id' => $admin->getKey(),
+        $adminProfile = $admin->guruProfile()->create([
+            'nip' => '198701012010011002',
+        ]);
+        $teacher = User::factory()->withRole('guru')->create(['name' => 'Guru Wali']);
+        $teacherProfile = $teacher->guruProfile()->create([
             'nip' => '198701012010011003',
         ]);
+        $anotherTeacher = User::factory()->withRole('guru')->create(['name' => 'Guru Kedua']);
+        $anotherTeacherProfile = $anotherTeacher->guruProfile()->create([
+            'nip' => '198701012010011004',
+        ]);
         $jurusan = $this->createJurusan();
+        $otherJurusan = Jurusan::query()->create([
+            'kode_jurusan' => 'TJKT',
+            'nama_jurusan' => 'Teknik Jaringan Komputer dan Telekomunikasi',
+        ]);
+        $firstClass = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
+        $thirdClass = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 3',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
 
         $this->actingAs($admin)
+            ->from(route('admin.kelas', ['tab' => 'kelas']))
             ->post(route('admin.kelas.store', ['tab' => 'kelas']), [
-                'nama_kelas' => 'X RPL 2',
                 'tingkat' => 'X',
                 'jurusan_id' => $jurusan->getKey(),
                 'wali_kelas_id' => $adminProfile->getKey(),
             ])
             ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasErrors([
+                'wali_kelas_id' => 'Wali kelas yang dipilih tidak tersedia.',
+            ]);
+
+        $this->assertDatabaseCount('kelas', 2);
+
+        $this->actingAs($admin)
+            ->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+                'nama_kelas' => 'X RPL 1',
+                'tingkat' => 'X',
+                'jurusan_id' => $jurusan->getKey(),
+                'wali_kelas_id' => $teacherProfile->getKey(),
+            ])
+            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasNoErrors();
+
+        $class = Kelas::query()->where('nama_kelas', 'X RPL 4')->firstOrFail();
+        $this->assertDatabaseHas('kelas', [
+            'id' => $class->getKey(),
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+            'wali_kelas_id' => $teacherProfile->getKey(),
+        ]);
+        $student = User::factory()->withRole('siswa')->create();
+        $student->siswaProfile()->create([
+            'nisn' => '0012345678',
+            'kelas_id' => $class->getKey(),
+        ]);
+
+        $this->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+            'nama_kelas' => 'X RPL 4',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasNoErrors();
+
+        $classWithoutHomeroom = Kelas::query()->where('nama_kelas', 'X RPL 5')->firstOrFail();
+        $this->assertNull($classWithoutHomeroom->wali_kelas_id);
+
+        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $classWithoutHomeroom->getKey()]), [
+            'nama_kelas' => 'Nama edit tidak digunakan',
+            'tingkat' => 'XII',
+            'jurusan_id' => $otherJurusan->getKey(),
+            'wali_kelas_id' => $anotherTeacherProfile->getKey(),
+        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('kelas', [
-            'nama_kelas' => 'X RPL 2',
-            'jurusan_id' => null,
-            'wali_kelas_id' => null,
+            'id' => $classWithoutHomeroom->getKey(),
+            'nama_kelas' => 'XII TJKT 1',
+            'tingkat' => 'XII',
+            'jurusan_id' => $otherJurusan->getKey(),
+            'wali_kelas_id' => $anotherTeacherProfile->getKey(),
         ]);
+
+        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $classWithoutHomeroom->getKey()]), [
+            'nama_kelas' => 'Nama edit tidak digunakan',
+            'tingkat' => 'XII',
+            'jurusan_id' => $otherJurusan->getKey(),
+            'wali_kelas_id' => $teacherProfile->getKey(),
+        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('kelas', [
+            'id' => $classWithoutHomeroom->getKey(),
+            'nama_kelas' => 'XII TJKT 1',
+            'wali_kelas_id' => $teacherProfile->getKey(),
+        ]);
+        $this->assertModelExists($firstClass);
+        $this->assertModelExists($thirdClass);
+
+        $this->get(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertOk()
+            ->assertSee('X RPL 4')
+            ->assertSee('XII TJKT 1')
+            ->assertSee('Guru Wali')
+            ->assertSee('198701012010011003')
+            ->assertSee('RPL - Rekayasa Perangkat Lunak')
+            ->assertSee('Guru Wali - NIP 198701012010011003')
+            ->assertSee('readonly data-class-name-input', false)
+            ->assertSee('Teknik Jaringan Komputer dan Telekomunikasi')
+            ->assertSee('Jumlah Siswa')
+            ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
+
+        $this->get(route('admin.kelas', ['tab' => 'jurusan']))
+            ->assertOk()
+            ->assertSee('<td class="px-4 py-4 text-slate-600">3</td>', false)
+            ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
+    }
+
+    public function test_class_name_preview_uses_the_highest_number_per_tingkat_and_jurusan(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $jurusan = $this->createJurusan();
+        $otherJurusan = Jurusan::query()->create([
+            'kode_jurusan' => 'TJKT',
+            'nama_jurusan' => 'Teknik Jaringan Komputer dan Telekomunikasi',
+        ]);
+
+        Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
+        Kelas::query()->create([
+            'nama_kelas' => 'X RPL 3',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
+        Kelas::query()->create([
+            'nama_kelas' => 'XI RPL 9',
+            'tingkat' => 'XI',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
+        Kelas::query()->create([
+            'nama_kelas' => 'X TJKT 4',
+            'tingkat' => 'X',
+            'jurusan_id' => $otherJurusan->getKey(),
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.kelas.next-name', [
+                'tingkat' => 'X',
+                'jurusan_id' => $jurusan->getKey(),
+            ]))
+            ->assertOk()
+            ->assertExactJson(['nama_kelas' => 'X RPL 4']);
+
+        $this->getJson(route('admin.kelas.next-name', [
+            'tingkat' => 'XI',
+            'jurusan_id' => $jurusan->getKey(),
+        ]))
+            ->assertOk()
+            ->assertExactJson(['nama_kelas' => 'XI RPL 10']);
+
+        $this->getJson(route('admin.kelas.next-name', [
+            'tingkat' => 'X',
+            'jurusan_id' => $otherJurusan->getKey(),
+        ]))
+            ->assertOk()
+            ->assertExactJson(['nama_kelas' => 'X TJKT 5']);
     }
 
     public function test_jurusan_in_use_cannot_be_deleted(): void
