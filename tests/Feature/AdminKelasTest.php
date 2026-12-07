@@ -573,6 +573,10 @@ class AdminKelasTest extends TestCase
         $anotherTeacherProfile = $anotherTeacher->guruProfile()->create([
             'nip' => '198701012010011004',
         ]);
+        $thirdTeacher = User::factory()->withRole('guru')->create(['name' => 'Guru Ketiga']);
+        $thirdTeacherProfile = $thirdTeacher->guruProfile()->create([
+            'nip' => '198701012010011009',
+        ]);
         $jurusan = $this->createJurusan();
         $otherJurusan = Jurusan::query()->create([
             'kode_jurusan' => 'TJKT',
@@ -656,14 +660,14 @@ class AdminKelasTest extends TestCase
             'nama_kelas' => 'Nama edit tidak digunakan',
             'tingkat' => 'XII',
             'jurusan_id' => $otherJurusan->getKey(),
-            'wali_kelas_id' => $teacherProfile->getKey(),
+            'wali_kelas_id' => $thirdTeacherProfile->getKey(),
         ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('kelas', [
             'id' => $classWithoutHomeroom->getKey(),
             'nama_kelas' => 'XII TJKT 1',
-            'wali_kelas_id' => $teacherProfile->getKey(),
+            'wali_kelas_id' => $thirdTeacherProfile->getKey(),
         ]);
         $this->assertModelExists($firstClass);
         $this->assertModelExists($thirdClass);
@@ -685,6 +689,125 @@ class AdminKelasTest extends TestCase
             ->assertOk()
             ->assertSee('<td class="px-4 py-4 text-slate-600">3</td>', false)
             ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
+    }
+
+    public function test_class_form_only_lists_unassigned_teachers_and_keeps_current_wali_for_editing(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $assignedTeacher = User::factory()->withRole('guru')->create(['name' => 'Guru Sudah Jadi Wali']);
+        $assignedProfile = $assignedTeacher->guruProfile()->create([
+            'nip' => '198701012010011005',
+        ]);
+        $availableTeacher = User::factory()->withRole('guru')->create(['name' => 'Guru Belum Jadi Wali']);
+        $availableProfile = $availableTeacher->guruProfile()->create([
+            'nip' => '198701012010011006',
+        ]);
+        $jurusan = $this->createJurusan();
+        Kelas::query()->create([
+            'nama_kelas' => 'XI RPL 1',
+            'tingkat' => 'XI',
+            'jurusan_id' => $jurusan->getKey(),
+            'wali_kelas_id' => $assignedProfile->getKey(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertOk()
+            ->assertSee(
+                '<option value="'.$availableProfile->getKey().'" >Guru Belum Jadi Wali - NIP 198701012010011006</option>',
+                false,
+            )
+            ->assertDontSee(
+                '<option value="'.$assignedProfile->getKey().'" >Guru Sudah Jadi Wali - NIP 198701012010011005</option>',
+                false,
+            )
+            ->assertSee('wali_kelas_label', false)
+            ->assertSee('Guru Sudah Jadi Wali - NIP 198701012010011005');
+    }
+
+    public function test_class_store_and_update_reject_a_wali_already_assigned_to_another_class(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $teacher = User::factory()->withRole('guru')->create(['name' => 'Guru Wali']);
+        $profile = $teacher->guruProfile()->create([
+            'nip' => '198701012010011007',
+        ]);
+        $jurusan = $this->createJurusan();
+        Kelas::query()->create([
+            'nama_kelas' => 'XI RPL 1',
+            'tingkat' => 'XI',
+            'jurusan_id' => $jurusan->getKey(),
+            'wali_kelas_id' => $profile->getKey(),
+        ]);
+        $classWithoutWali = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.kelas', ['tab' => 'kelas']))
+            ->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+                'tingkat' => 'XII',
+                'jurusan_id' => $jurusan->getKey(),
+                'wali_kelas_id' => $profile->getKey(),
+            ])
+            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasErrors([
+                'wali_kelas_id' => 'Guru ini sudah menjadi wali kelas di kelas lain.',
+            ]);
+
+        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $classWithoutWali->getKey()]), [
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+            'wali_kelas_id' => $profile->getKey(),
+        ])
+            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasErrors([
+                'wali_kelas_id' => 'Guru ini sudah menjadi wali kelas di kelas lain.',
+            ]);
+
+        $this->assertDatabaseCount('kelas', 2);
+        $this->assertDatabaseHas('kelas', [
+            'id' => $classWithoutWali->getKey(),
+            'wali_kelas_id' => null,
+        ]);
+    }
+
+    public function test_class_edit_can_keep_its_existing_wali_even_if_legacy_data_repeats_the_assignment(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $teacher = User::factory()->withRole('guru')->create();
+        $profile = $teacher->guruProfile()->create([
+            'nip' => '198701012010011008',
+        ]);
+        $jurusan = $this->createJurusan();
+        $class = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+            'wali_kelas_id' => $profile->getKey(),
+        ]);
+        Kelas::query()->create([
+            'nama_kelas' => 'XI RPL 1',
+            'tingkat' => 'XI',
+            'jurusan_id' => $jurusan->getKey(),
+            'wali_kelas_id' => $profile->getKey(),
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $class->getKey()]), [
+                'tingkat' => 'X',
+                'jurusan_id' => $jurusan->getKey(),
+                'wali_kelas_id' => $profile->getKey(),
+            ])
+            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('kelas', [
+            'id' => $class->getKey(),
+            'wali_kelas_id' => $profile->getKey(),
+        ]);
     }
 
     public function test_class_name_preview_uses_the_highest_number_per_tingkat_and_jurusan(): void

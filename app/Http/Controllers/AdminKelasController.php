@@ -46,6 +46,7 @@ class AdminKelasController extends Controller
             $waliKelasOptions = GuruProfile::query()
                 ->with('user')
                 ->whereHas('user.role', fn (Builder $query): Builder => $query->where('name', 'guru'))
+                ->whereDoesntHave('waliKelas')
                 ->get()
                 ->sortBy(fn (GuruProfile $profile): string => $profile->user->name)
                 ->mapWithKeys(fn (GuruProfile $profile): array => [
@@ -244,12 +245,33 @@ class AdminKelasController extends Controller
                     'nullable',
                     'integer',
                     Rule::exists('guru_profiles', 'id'),
-                    function (string $attribute, mixed $value, \Closure $fail): void {
-                        if ($value !== null && ! GuruProfile::query()
+                    function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                        if ($value === null) {
+                            return;
+                        }
+
+                        if (! GuruProfile::query()
                             ->whereKey($value)
                             ->whereHas('user.role', fn (Builder $query): Builder => $query->where('name', 'guru'))
                             ->exists()) {
                             $fail('Wali kelas yang dipilih tidak tersedia.');
+
+                            return;
+                        }
+
+                        if ($record instanceof Kelas
+                            && (string) $record->wali_kelas_id === (string) $value) {
+                            return;
+                        }
+
+                        $assignedClass = Kelas::query()->where('wali_kelas_id', $value);
+
+                        if ($record instanceof Kelas) {
+                            $assignedClass->where('id', '<>', $record->getKey());
+                        }
+
+                        if ($assignedClass->exists()) {
+                            $fail('Guru ini sudah menjadi wali kelas di kelas lain.');
                         }
                     },
                 ],

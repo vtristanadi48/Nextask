@@ -152,6 +152,9 @@
                                         'tingkat' => $record->tingkat,
                                         'jurusan_id' => $record->jurusan_id,
                                         'wali_kelas_id' => $record->wali_kelas_id,
+                                        'wali_kelas_label' => $record->waliKelas?->user?->name
+                                            ? $record->waliKelas->user->name.($record->waliKelas->nip ? ' - NIP '.$record->waliKelas->nip : '')
+                                            : null,
                                     ],
                                     'jurusan' => [
                                         'kode_jurusan' => $record->kode_jurusan,
@@ -573,6 +576,7 @@
                 const record = button.dataset.record ? JSON.parse(button.dataset.record) : {};
                 const values = submittedValues ?? record;
                 const editing = recordId !== '';
+                const waliKelasSelect = form.querySelector('[name="wali_kelas_id"]');
 
                 form.action = editing ? updateUrlTemplate.replace('__record__', recordId) : form.dataset.storeUrl;
                 methodField.value = editing ? 'PUT' : '';
@@ -584,6 +588,23 @@
                     jurusan_id: String(record.jurusan_id ?? ''),
                     nama_kelas: record.nama_kelas ?? '',
                 } : null;
+
+                if (waliKelasSelect) {
+                    waliKelasSelect.querySelectorAll('[data-current-wali]').forEach((option) => option.remove());
+
+                    const waliKelasId = String(values.wali_kelas_id ?? '');
+                    const currentWaliExists = [...waliKelasSelect.options]
+                        .some((option) => option.value === waliKelasId);
+
+                    if (editing && waliKelasId && !currentWaliExists) {
+                        const currentWaliOption = new Option(
+                            values.wali_kelas_label ?? 'Wali kelas saat ini',
+                            waliKelasId,
+                        );
+                        currentWaliOption.dataset.currentWali = 'true';
+                        waliKelasSelect.add(currentWaliOption);
+                    }
+                }
 
                 form.querySelectorAll('[name]').forEach((field) => {
                     if (field.name === '_token' || field.name === '_method' || field.name === 'editing_id') {
