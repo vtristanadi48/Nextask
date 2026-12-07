@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\View\View;
 
-class AdminKelasController extends Controller
+class AdminMasterDataController extends Controller
 {
     private const TABS = ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'];
 
@@ -55,7 +55,7 @@ class AdminKelasController extends Controller
                 ->all();
         }
 
-        return view('admin.kelas', [
+        return view('admin.master-data', [
             'tab' => $tab,
             'tabs' => [
                 'guru' => 'Guru',
@@ -529,6 +529,6 @@ class AdminKelasController extends Controller
 
     private function redirectToTab(string $tab): RedirectResponse
     {
-        return redirect()->route('admin.kelas', ['tab' => $tab]);
+        return redirect()->route('admin.master-data', ['tab' => $tab]);
     }
 }

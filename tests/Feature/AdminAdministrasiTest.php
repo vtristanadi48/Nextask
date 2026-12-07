@@ -148,13 +148,13 @@ class AdminAdministrasiTest extends TestCase
             ->assertSee('Jurusan kelas dikelola melalui Master Data.')
             ->assertDontSee('name="jurusan_id"', false)
             ->assertDontSee('Simpan Jurusan')
-            ->assertSee(route('admin.kelas', ['tab' => 'kelas']));
+            ->assertSee(route('admin.master-data', ['tab' => 'kelas']));
 
         $this->patch('/admin/administrasi/'.$kelas->getKey().'/jurusan', [
             'jurusan_id' => '',
         ])->assertNotFound();
 
-        $this->get(route('admin.kelas', ['tab' => 'kelas']))
+        $this->get(route('admin.master-data', ['tab' => 'kelas']))
             ->assertOk()
             ->assertSee('name="jurusan_id"', false);
         $this->assertDatabaseHas('kelas', [

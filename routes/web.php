@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\AdminAdministrasiController;
 use App\Http\Controllers\AdminDashboardController;
-use App\Http\Controllers\AdminKelasController;
+use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,20 +31,20 @@ Route::middleware('auth')->group(function () {
                 ->name('administrasi.siswa.remove');
             Route::post('/administrasi/{kelas}/mapel', [AdminAdministrasiController::class, 'syncMapelGuru'])
                 ->name('administrasi.mapel.sync');
-            Route::get('/kelas/nama-berikutnya', [AdminKelasController::class, 'previewClassName'])
-                ->name('kelas.next-name');
-            Route::get('/kelas', [AdminKelasController::class, 'index'])->name('kelas');
-            Route::post('/kelas/{tab}', [AdminKelasController::class, 'store'])
+            Route::get('/master-data/nama-berikutnya', [AdminMasterDataController::class, 'previewClassName'])
+                ->name('master-data.next-name');
+            Route::get('/master-data', [AdminMasterDataController::class, 'index'])->name('master-data');
+            Route::post('/master-data/{tab}', [AdminMasterDataController::class, 'store'])
                 ->whereIn('tab', ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'])
-                ->name('kelas.store');
-            Route::put('/kelas/{tab}/{id}', [AdminKelasController::class, 'update'])
-                ->whereIn('tab', ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'])
-                ->whereNumber('id')
-                ->name('kelas.update');
-            Route::delete('/kelas/{tab}/{id}', [AdminKelasController::class, 'destroy'])
+                ->name('master-data.store');
+            Route::put('/master-data/{tab}/{id}', [AdminMasterDataController::class, 'update'])
                 ->whereIn('tab', ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'])
                 ->whereNumber('id')
-                ->name('kelas.destroy');
+                ->name('master-data.update');
+            Route::delete('/master-data/{tab}/{id}', [AdminMasterDataController::class, 'destroy'])
+                ->whereIn('tab', ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'])
+                ->whereNumber('id')
+                ->name('master-data.destroy');
         });
 
     Route::prefix('guru')

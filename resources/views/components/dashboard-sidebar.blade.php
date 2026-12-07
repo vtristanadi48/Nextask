@@ -11,7 +11,7 @@
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
             ['label' => 'Administrasi', 'icon' => 'administration', 'route' => 'admin.administrasi'],
             ['label' => 'Akademik', 'icon' => 'calendar', 'route' => null],
-            ['label' => 'Kelas', 'icon' => 'classes', 'route' => 'admin.kelas'],
+            ['label' => 'Master Data', 'icon' => 'classes', 'route' => 'admin.master-data'],
             ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => null],
         ],

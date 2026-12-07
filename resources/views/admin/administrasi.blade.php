@@ -31,7 +31,7 @@
                     </p>
                 </div>
                 <a class="inline-flex w-fit items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                    href="{{ route('admin.kelas', ['tab' => 'kelas']) }}">
+                    href="{{ route('admin.master-data', ['tab' => 'kelas']) }}">
                     Buka Master Data
                 </a>
             </div>

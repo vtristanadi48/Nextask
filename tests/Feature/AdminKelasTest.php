@@ -39,9 +39,9 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->get(route('admin.kelas', ['tab' => $tab]))
+            ->get(route('admin.master-data', ['tab' => $tab]))
             ->assertOk()
-            ->assertSee('Pusat Master Data Kelas')
+            ->assertSee('Pusat Master Data')
             ->assertSee($heading)
             ->assertSee('Tambah Data')
             ->assertSee('aria-current="page"', false);
@@ -49,19 +49,26 @@ class AdminKelasTest extends TestCase
 
     public function test_only_admins_can_open_the_master_data_page(): void
     {
-        $this->get(route('admin.kelas'))
+        $this->get(route('admin.master-data'))
             ->assertRedirect(route('login'));
 
         $student = User::factory()->withRole('siswa')->create();
 
         $this->actingAs($student)
-            ->get(route('admin.kelas'))
+            ->get(route('admin.master-data'))
             ->assertForbidden();
 
-        $this->getJson(route('admin.kelas.next-name', [
-            'tingkat' => 'X',
-            'jurusan_id' => 1,
-        ]))->assertForbidden();
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/kelas')
+            ->assertNotFound();
+
+        $this->actingAs($student)
+            ->getJson(route('admin.master-data.next-name', [
+                'tingkat' => 'X',
+                'jurusan_id' => 1,
+            ]))->assertForbidden();
     }
 
     public function test_admin_can_create_update_and_delete_a_teacher_account_with_its_profile(): void
@@ -81,7 +88,7 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru Pertama',
                 'email' => 'guru.pertama@example.test',
                 'nip' => '198501012010011001',
@@ -89,7 +96,7 @@ class AdminKelasTest extends TestCase
                 'password' => 'secret-password',
                 'mata_pelajaran_ids' => [$math->getKey(), $english->getKey()],
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasNoErrors();
 
         $teacher = User::query()->where('email', 'guru.pertama@example.test')->firstOrFail();
@@ -116,7 +123,7 @@ class AdminKelasTest extends TestCase
             'mata_pelajaran_id' => $math->getKey(),
         ]);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'guru', 'id' => $teacher->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'guru', 'id' => $teacher->getKey()]), [
             'name' => 'Guru Diperbarui',
             'email' => 'guru.pertama@example.test',
             'nip' => '198501012010011001',
@@ -124,7 +131,7 @@ class AdminKelasTest extends TestCase
             'password' => '',
             'mata_pelajaran_ids' => [$english->getKey()],
         ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', [
@@ -151,7 +158,7 @@ class AdminKelasTest extends TestCase
             'mata_pelajaran_id' => $math->getKey(),
         ]);
 
-        $this->get(route('admin.kelas', ['tab' => 'guru']))
+        $this->get(route('admin.master-data', ['tab' => 'guru']))
             ->assertOk()
             ->assertSee('NIP')
             ->assertSee('name="nip"', false)
@@ -164,8 +171,8 @@ class AdminKelasTest extends TestCase
         $otherTeacher = User::factory()->withRole('guru')->create();
         $otherTeacher->guruProfile()->create(['nip' => '198601012010011002']);
 
-        $this->from(route('admin.kelas', ['tab' => 'guru']))
-            ->put(route('admin.kelas.update', ['tab' => 'guru', 'id' => $teacher->getKey()]), [
+        $this->from(route('admin.master-data', ['tab' => 'guru']))
+            ->put(route('admin.master-data.update', ['tab' => 'guru', 'id' => $teacher->getKey()]), [
                 'name' => 'Guru Diperbarui',
                 'email' => 'guru.pertama@example.test',
                 'nip' => '198601012010011002',
@@ -173,12 +180,12 @@ class AdminKelasTest extends TestCase
                 'password' => '',
                 'editing_id' => (string) $teacher->getKey(),
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasErrors([
                 'nip' => 'NIP ini sudah terdaftar pada guru lain.',
             ]);
 
-        $this->get(route('admin.kelas', ['tab' => 'guru']))
+        $this->get(route('admin.master-data', ['tab' => 'guru']))
             ->assertOk()
             ->assertSee('data-failed-edit-id="'.$teacher->getKey().'"', false)
             ->assertSee('Guru Diperbarui', false);
@@ -188,8 +195,8 @@ class AdminKelasTest extends TestCase
             'nip' => '198501012010011001',
         ]);
 
-        $this->delete(route('admin.kelas.destroy', ['tab' => 'guru', 'id' => $teacher->getKey()]))
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']));
+        $this->delete(route('admin.master-data.destroy', ['tab' => 'guru', 'id' => $teacher->getKey()]))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']));
 
         $this->assertDatabaseMissing('users', ['id' => $teacher->getKey()]);
         $this->assertDatabaseMissing('guru_profiles', ['user_id' => $teacher->getKey()]);
@@ -200,15 +207,15 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'guru']))
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->from(route('admin.master-data', ['tab' => 'guru']))
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru Mapel Tidak Valid',
                 'email' => 'invalid.subject@example.test',
                 'nip' => '198501012010011001',
                 'password' => 'secret-password',
                 'mata_pelajaran_ids' => [999999],
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasErrors([
                 'mata_pelajaran_ids.0' => 'Mata pelajaran yang dipilih tidak tersedia.',
             ]);
@@ -225,15 +232,15 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'guru']))
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->from(route('admin.master-data', ['tab' => 'guru']))
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru Mapel Duplikat',
                 'email' => 'duplicate.subject@example.test',
                 'nip' => '198501012010011001',
                 'password' => 'secret-password',
                 'mata_pelajaran_ids' => [$subject->getKey(), $subject->getKey()],
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasErrors([
                 'mata_pelajaran_ids.1' => 'Mata pelajaran tidak boleh dipilih lebih dari sekali.',
             ]);
@@ -246,7 +253,7 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->get(route('admin.kelas', ['tab' => 'guru']))
+            ->get(route('admin.master-data', ['tab' => 'guru']))
             ->assertOk()
             ->assertSee('Belum ada mata pelajaran tersedia.');
 
@@ -255,7 +262,7 @@ class AdminKelasTest extends TestCase
             'nama_mapel' => 'Matematika dari database',
         ]);
 
-        $this->get(route('admin.kelas', ['tab' => 'guru']))
+        $this->get(route('admin.master-data', ['tab' => 'guru']))
             ->assertOk()
             ->assertSee('Matematika dari database')
             ->assertSee('data-subject-search', false)
@@ -267,13 +274,13 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru Tanpa Mapel',
                 'email' => 'teacher.without.subjects@example.test',
                 'nip' => '198501012010011001',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasNoErrors();
 
         $teacher = User::query()->where('email', 'teacher.without.subjects@example.test')->firstOrFail();
@@ -286,14 +293,14 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'guru']))
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->from(route('admin.master-data', ['tab' => 'guru']))
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru NIP Tidak Valid',
                 'email' => 'invalid.nip@example.test',
                 'nip' => '19870001',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasErrors([
                 'nip' => 'NIP harus terdiri dari 18 digit angka.',
             ]);
@@ -306,13 +313,13 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'guru']))
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->from(route('admin.master-data', ['tab' => 'guru']))
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru Tanpa NIP',
                 'email' => 'missing.nip@example.test',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasErrors([
                 'nip' => 'NIP wajib diisi.',
             ]);
@@ -327,14 +334,14 @@ class AdminKelasTest extends TestCase
         $existingTeacher->guruProfile()->create(['nip' => '198501012010011001']);
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'guru']))
-            ->post(route('admin.kelas.store', ['tab' => 'guru']), [
+            ->from(route('admin.master-data', ['tab' => 'guru']))
+            ->post(route('admin.master-data.store', ['tab' => 'guru']), [
                 'name' => 'Guru Duplikat',
                 'email' => 'duplicate.nip@example.test',
                 'nip' => '198501012010011001',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'guru']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
             ->assertSessionHasErrors([
                 'nip' => 'NIP ini sudah terdaftar pada guru lain.',
             ]);
@@ -347,13 +354,13 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->post(route('admin.kelas.store', ['tab' => 'siswa']), [
+            ->post(route('admin.master-data.store', ['tab' => 'siswa']), [
                 'name' => 'Siswa Pertama',
                 'email' => 'siswa.pertama@example.test',
                 'nisn' => '0012345678',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']))
             ->assertSessionHasNoErrors();
 
         $student = User::query()->where('email', 'siswa.pertama@example.test')->firstOrFail();
@@ -364,13 +371,13 @@ class AdminKelasTest extends TestCase
             'kelas_id' => null,
         ]);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'siswa', 'id' => $student->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'siswa', 'id' => $student->getKey()]), [
             'name' => 'Siswa Diperbarui',
             'email' => 'siswa.pertama@example.test',
             'nisn' => '0012345678',
             'password' => '',
         ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', [
@@ -386,14 +393,14 @@ class AdminKelasTest extends TestCase
         $otherStudent = User::factory()->withRole('siswa')->create();
         $otherStudent->siswaProfile()->create(['nisn' => '0098765432']);
 
-        $this->from(route('admin.kelas', ['tab' => 'siswa']))
-            ->put(route('admin.kelas.update', ['tab' => 'siswa', 'id' => $student->getKey()]), [
+        $this->from(route('admin.master-data', ['tab' => 'siswa']))
+            ->put(route('admin.master-data.update', ['tab' => 'siswa', 'id' => $student->getKey()]), [
                 'name' => 'Siswa Diperbarui',
                 'email' => 'siswa.pertama@example.test',
                 'nisn' => '0098765432',
                 'password' => '',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']))
             ->assertSessionHasErrors([
                 'nisn' => 'NISN ini sudah terdaftar pada siswa lain.',
             ]);
@@ -403,7 +410,7 @@ class AdminKelasTest extends TestCase
             'nisn' => '0012345678',
         ]);
 
-        $this->get(route('admin.kelas', ['tab' => 'siswa']))
+        $this->get(route('admin.master-data', ['tab' => 'siswa']))
             ->assertOk()
             ->assertSee('Belum ditempatkan')
             ->assertSee('NISN')
@@ -414,8 +421,8 @@ class AdminKelasTest extends TestCase
             ->assertSee('required', false)
             ->assertDontSee('name="kelas_id"', false);
 
-        $this->delete(route('admin.kelas.destroy', ['tab' => 'siswa', 'id' => $student->getKey()]))
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']));
+        $this->delete(route('admin.master-data.destroy', ['tab' => 'siswa', 'id' => $student->getKey()]))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']));
 
         $this->assertDatabaseMissing('users', ['id' => $student->getKey()]);
         $this->assertDatabaseMissing('siswa_profiles', ['user_id' => $student->getKey()]);
@@ -426,14 +433,14 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'siswa']))
-            ->post(route('admin.kelas.store', ['tab' => 'siswa']), [
+            ->from(route('admin.master-data', ['tab' => 'siswa']))
+            ->post(route('admin.master-data.store', ['tab' => 'siswa']), [
                 'name' => 'Siswa Tidak Valid',
                 'email' => 'invalid.student@example.test',
                 'nisn' => '1234',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']))
             ->assertSessionHasErrors([
                 'nisn' => 'NISN harus terdiri dari 10 digit angka.',
             ]);
@@ -446,13 +453,13 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'siswa']))
-            ->post(route('admin.kelas.store', ['tab' => 'siswa']), [
+            ->from(route('admin.master-data', ['tab' => 'siswa']))
+            ->post(route('admin.master-data.store', ['tab' => 'siswa']), [
                 'name' => 'Siswa Tanpa NISN',
                 'email' => 'missing.nisn@example.test',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']))
             ->assertSessionHasErrors([
                 'nisn' => 'NISN wajib diisi.',
             ]);
@@ -467,14 +474,14 @@ class AdminKelasTest extends TestCase
         $existingStudent->siswaProfile()->create(['nisn' => '0012345678']);
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'siswa']))
-            ->post(route('admin.kelas.store', ['tab' => 'siswa']), [
+            ->from(route('admin.master-data', ['tab' => 'siswa']))
+            ->post(route('admin.master-data.store', ['tab' => 'siswa']), [
                 'name' => 'Siswa Duplikat',
                 'email' => 'duplicate.nisn@example.test',
                 'nisn' => '0012345678',
                 'password' => 'secret-password',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'siswa']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'siswa']))
             ->assertSessionHasErrors([
                 'nisn' => 'NISN ini sudah terdaftar pada siswa lain.',
             ]);
@@ -487,26 +494,26 @@ class AdminKelasTest extends TestCase
         $admin = User::factory()->withRole('admin')->create();
 
         $this->actingAs($admin)
-            ->post(route('admin.kelas.store', ['tab' => 'jurusan']), [
+            ->post(route('admin.master-data.store', ['tab' => 'jurusan']), [
                 'kode_jurusan' => 'RPL',
                 'nama_jurusan' => 'Rekayasa Perangkat Lunak',
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'jurusan']));
+            ->assertRedirect(route('admin.master-data', ['tab' => 'jurusan']));
 
         $jurusan = Jurusan::query()->where('kode_jurusan', 'RPL')->firstOrFail();
 
-        $this->post(route('admin.kelas.store', ['tab' => 'mapel']), [
+        $this->post(route('admin.master-data.store', ['tab' => 'mapel']), [
             'kode_mapel' => 'MTK',
             'nama_mapel' => 'Matematika',
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'mapel']));
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'mapel']));
 
         $subject = MataPelajaran::query()->where('kode_mapel', 'MTK')->firstOrFail();
 
-        $this->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+        $this->post(route('admin.master-data.store', ['tab' => 'kelas']), [
             'nama_kelas' => 'Nama yang dikirim tidak digunakan',
             'tingkat' => 'X',
             'jurusan_id' => $jurusan->getKey(),
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']));
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'kelas']));
 
         $class = Kelas::query()->where('nama_kelas', 'X RPL 1')->firstOrFail();
         $this->assertDatabaseHas('kelas', [
@@ -515,11 +522,11 @@ class AdminKelasTest extends TestCase
             'wali_kelas_id' => null,
         ]);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $class->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'kelas', 'id' => $class->getKey()]), [
             'nama_kelas' => 'Nama yang dikirim tidak digunakan',
             'tingkat' => 'XI',
             'jurusan_id' => $jurusan->getKey(),
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']));
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'kelas']));
 
         $this->assertDatabaseHas('kelas', [
             'id' => $class->getKey(),
@@ -529,30 +536,30 @@ class AdminKelasTest extends TestCase
             'wali_kelas_id' => null,
         ]);
 
-        $this->get(route('admin.kelas', ['tab' => 'kelas']))
+        $this->get(route('admin.master-data', ['tab' => 'kelas']))
             ->assertOk()
             ->assertSee('name="jurusan_id"', false)
             ->assertSee('name="wali_kelas_id"', false)
             ->assertSee('Nama kelas dibuat secara otomatis berdasarkan tingkat dan jurusan yang dipilih.')
             ->assertSee('Jumlah Siswa');
-        $this->get(route('admin.kelas', ['tab' => 'jurusan']))
+        $this->get(route('admin.master-data', ['tab' => 'jurusan']))
             ->assertOk()
             ->assertSee('Jumlah Kelas')
             ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'mapel', 'id' => $subject->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'mapel', 'id' => $subject->getKey()]), [
             'kode_mapel' => 'MTK',
             'nama_mapel' => 'Matematika Lanjutan',
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'mapel']));
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'mapel']));
 
         $this->assertDatabaseHas('mata_pelajarans', [
             'id' => $subject->getKey(),
             'nama_mapel' => 'Matematika Lanjutan',
         ]);
 
-        $this->delete(route('admin.kelas.destroy', ['tab' => 'kelas', 'id' => $class->getKey()]));
-        $this->delete(route('admin.kelas.destroy', ['tab' => 'mapel', 'id' => $subject->getKey()]));
-        $this->delete(route('admin.kelas.destroy', ['tab' => 'jurusan', 'id' => $jurusan->getKey()]));
+        $this->delete(route('admin.master-data.destroy', ['tab' => 'kelas', 'id' => $class->getKey()]));
+        $this->delete(route('admin.master-data.destroy', ['tab' => 'mapel', 'id' => $subject->getKey()]));
+        $this->delete(route('admin.master-data.destroy', ['tab' => 'jurusan', 'id' => $jurusan->getKey()]));
 
         $this->assertDatabaseMissing('kelas', ['id' => $class->getKey()]);
         $this->assertDatabaseMissing('mata_pelajarans', ['id' => $subject->getKey()]);
@@ -594,13 +601,13 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'kelas']))
-            ->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+            ->from(route('admin.master-data', ['tab' => 'kelas']))
+            ->post(route('admin.master-data.store', ['tab' => 'kelas']), [
                 'tingkat' => 'X',
                 'jurusan_id' => $jurusan->getKey(),
                 'wali_kelas_id' => $adminProfile->getKey(),
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasErrors([
                 'wali_kelas_id' => 'Wali kelas yang dipilih tidak tersedia.',
             ]);
@@ -608,13 +615,13 @@ class AdminKelasTest extends TestCase
         $this->assertDatabaseCount('kelas', 2);
 
         $this->actingAs($admin)
-            ->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+            ->post(route('admin.master-data.store', ['tab' => 'kelas']), [
                 'nama_kelas' => 'X RPL 1',
                 'tingkat' => 'X',
                 'jurusan_id' => $jurusan->getKey(),
                 'wali_kelas_id' => $teacherProfile->getKey(),
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $class = Kelas::query()->where('nama_kelas', 'X RPL 4')->firstOrFail();
@@ -630,22 +637,22 @@ class AdminKelasTest extends TestCase
             'kelas_id' => $class->getKey(),
         ]);
 
-        $this->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+        $this->post(route('admin.master-data.store', ['tab' => 'kelas']), [
             'nama_kelas' => 'X RPL 4',
             'tingkat' => 'X',
             'jurusan_id' => $jurusan->getKey(),
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $classWithoutHomeroom = Kelas::query()->where('nama_kelas', 'X RPL 5')->firstOrFail();
         $this->assertNull($classWithoutHomeroom->wali_kelas_id);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $classWithoutHomeroom->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'kelas', 'id' => $classWithoutHomeroom->getKey()]), [
             'nama_kelas' => 'Nama edit tidak digunakan',
             'tingkat' => 'XII',
             'jurusan_id' => $otherJurusan->getKey(),
             'wali_kelas_id' => $anotherTeacherProfile->getKey(),
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('kelas', [
@@ -656,12 +663,12 @@ class AdminKelasTest extends TestCase
             'wali_kelas_id' => $anotherTeacherProfile->getKey(),
         ]);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $classWithoutHomeroom->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'kelas', 'id' => $classWithoutHomeroom->getKey()]), [
             'nama_kelas' => 'Nama edit tidak digunakan',
             'tingkat' => 'XII',
             'jurusan_id' => $otherJurusan->getKey(),
             'wali_kelas_id' => $thirdTeacherProfile->getKey(),
-        ])->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+        ])->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('kelas', [
@@ -672,7 +679,7 @@ class AdminKelasTest extends TestCase
         $this->assertModelExists($firstClass);
         $this->assertModelExists($thirdClass);
 
-        $this->get(route('admin.kelas', ['tab' => 'kelas']))
+        $this->get(route('admin.master-data', ['tab' => 'kelas']))
             ->assertOk()
             ->assertSee('X RPL 4')
             ->assertSee('XII TJKT 1')
@@ -685,7 +692,7 @@ class AdminKelasTest extends TestCase
             ->assertSee('Jumlah Siswa')
             ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
 
-        $this->get(route('admin.kelas', ['tab' => 'jurusan']))
+        $this->get(route('admin.master-data', ['tab' => 'jurusan']))
             ->assertOk()
             ->assertSee('<td class="px-4 py-4 text-slate-600">3</td>', false)
             ->assertSee('<td class="px-4 py-4 text-slate-600">1</td>', false);
@@ -711,7 +718,7 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.kelas', ['tab' => 'kelas']))
+            ->get(route('admin.master-data', ['tab' => 'kelas']))
             ->assertOk()
             ->assertSee(
                 '<option value="'.$availableProfile->getKey().'" >Guru Belum Jadi Wali - NIP 198701012010011006</option>',
@@ -746,23 +753,23 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->from(route('admin.kelas', ['tab' => 'kelas']))
-            ->post(route('admin.kelas.store', ['tab' => 'kelas']), [
+            ->from(route('admin.master-data', ['tab' => 'kelas']))
+            ->post(route('admin.master-data.store', ['tab' => 'kelas']), [
                 'tingkat' => 'XII',
                 'jurusan_id' => $jurusan->getKey(),
                 'wali_kelas_id' => $profile->getKey(),
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasErrors([
                 'wali_kelas_id' => 'Guru ini sudah menjadi wali kelas di kelas lain.',
             ]);
 
-        $this->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $classWithoutWali->getKey()]), [
+        $this->put(route('admin.master-data.update', ['tab' => 'kelas', 'id' => $classWithoutWali->getKey()]), [
             'tingkat' => 'X',
             'jurusan_id' => $jurusan->getKey(),
             'wali_kelas_id' => $profile->getKey(),
         ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasErrors([
                 'wali_kelas_id' => 'Guru ini sudah menjadi wali kelas di kelas lain.',
             ]);
@@ -796,12 +803,12 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->put(route('admin.kelas.update', ['tab' => 'kelas', 'id' => $class->getKey()]), [
+            ->put(route('admin.master-data.update', ['tab' => 'kelas', 'id' => $class->getKey()]), [
                 'tingkat' => 'X',
                 'jurusan_id' => $jurusan->getKey(),
                 'wali_kelas_id' => $profile->getKey(),
             ])
-            ->assertRedirect(route('admin.kelas', ['tab' => 'kelas']))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'kelas']))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('kelas', [
@@ -841,21 +848,21 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->getJson(route('admin.kelas.next-name', [
+            ->getJson(route('admin.master-data.next-name', [
                 'tingkat' => 'X',
                 'jurusan_id' => $jurusan->getKey(),
             ]))
             ->assertOk()
             ->assertExactJson(['nama_kelas' => 'X RPL 4']);
 
-        $this->getJson(route('admin.kelas.next-name', [
+        $this->getJson(route('admin.master-data.next-name', [
             'tingkat' => 'XI',
             'jurusan_id' => $jurusan->getKey(),
         ]))
             ->assertOk()
             ->assertExactJson(['nama_kelas' => 'XI RPL 10']);
 
-        $this->getJson(route('admin.kelas.next-name', [
+        $this->getJson(route('admin.master-data.next-name', [
             'tingkat' => 'X',
             'jurusan_id' => $otherJurusan->getKey(),
         ]))
@@ -874,8 +881,8 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->delete(route('admin.kelas.destroy', ['tab' => 'jurusan', 'id' => $jurusan->getKey()]))
-            ->assertRedirect(route('admin.kelas', ['tab' => 'jurusan']))
+            ->delete(route('admin.master-data.destroy', ['tab' => 'jurusan', 'id' => $jurusan->getKey()]))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'jurusan']))
             ->assertSessionHasErrors('delete');
 
         $this->assertModelExists($jurusan);
@@ -911,7 +918,7 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.kelas', ['tab' => 'guru']))
+            ->get(route('admin.master-data', ['tab' => 'guru']))
             ->assertOk()
             ->assertSee('Lihat Detail')
             ->assertSee('Guru Detail')
@@ -933,7 +940,7 @@ class AdminKelasTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.kelas', ['tab' => 'guru', 'search' => 'needle']))
+            ->get(route('admin.master-data', ['tab' => 'guru', 'search' => 'needle']))
             ->assertOk()
             ->assertSee('Guru Dicari')
             ->assertDontSee('Guru Lain')

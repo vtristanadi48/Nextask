@@ -1,11 +1,11 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Pusat Master Data Kelas - Nextask')
+@section('title', 'Pusat Master Data - Nextask')
 
 @section('content')
     @php
-        $updateUrlTemplate = route('admin.kelas.update', ['tab' => $tab, 'id' => '__record__']);
-        $storeUrl = route('admin.kelas.store', ['tab' => $tab]);
+        $updateUrlTemplate = route('admin.master-data.update', ['tab' => $tab, 'id' => '__record__']);
+        $storeUrl = route('admin.master-data.store', ['tab' => $tab]);
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -13,7 +13,7 @@
             <p class="text-sm font-semibold uppercase tracking-[0.16em] text-blue-700">Master Data</p>
             <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div class="flex max-w-3xl flex-col gap-2">
-                    <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Pusat Master Data Kelas</h1>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Pusat Master Data</h1>
                     <p class="text-sm leading-relaxed text-slate-600 sm:text-base">
                         Kelola data guru, siswa, kelas, jurusan, dan mata pelajaran dalam satu tempat.
                     </p>
@@ -49,7 +49,7 @@
             @foreach ($tabs as $tabKey => $label)
                 <a
                     class="shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition {{ $tab === $tabKey ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}"
-                    href="{{ route('admin.kelas', ['tab' => $tabKey]) }}"
+                    href="{{ route('admin.master-data', ['tab' => $tabKey]) }}"
                     @if ($tab === $tabKey) aria-current="page" @endif
                 >
                     {{ $label }}
@@ -65,7 +65,7 @@
                 </div>
 
                 <div class="flex flex-col gap-3 sm:flex-row">
-                    <form class="flex gap-2" method="GET" action="{{ route('admin.kelas') }}" role="search">
+                    <form class="flex gap-2" method="GET" action="{{ route('admin.master-data') }}" role="search">
                         <input type="hidden" name="tab" value="{{ $tab }}">
                         <label class="sr-only" for="master-data-search">Cari {{ strtolower($tabLabel) }}</label>
                         <input
@@ -268,7 +268,7 @@
                                                 <path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/>
                                             </svg>
                                         </button>
-                                        <form method="POST" action="{{ route('admin.kelas.destroy', ['tab' => $tab, 'id' => $recordId]) }}" onsubmit="return confirm('Yakin ingin menghapus data ini?')">
+                                        <form method="POST" action="{{ route('admin.master-data.destroy', ['tab' => $tab, 'id' => $recordId]) }}" onsubmit="return confirm('Yakin ingin menghapus data ini?')">
                                             @csrf
                                             @method('DELETE')
                                             <button
@@ -318,7 +318,7 @@
             id="record-form"
             data-store-url="{{ $storeUrl }}"
             data-update-url="{{ $updateUrlTemplate }}"
-            data-class-name-url="{{ $tab === 'kelas' ? route('admin.kelas.next-name') : '' }}"
+            data-class-name-url="{{ $tab === 'kelas' ? route('admin.master-data.next-name') : '' }}"
             data-tab-label="{{ $tabLabel }}"
             data-failed-edit-id="{{ old('editing_id', '') }}"
             data-old-values="{{ json_encode(old(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
