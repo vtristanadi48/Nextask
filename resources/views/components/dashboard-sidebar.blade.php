@@ -9,7 +9,7 @@
     $menuItemsByRole = [
         'admin' => [
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
-            ['label' => 'Administrasi', 'icon' => 'administration', 'route' => null],
+            ['label' => 'Administrasi', 'icon' => 'administration', 'route' => 'admin.administrasi'],
             ['label' => 'Akademik', 'icon' => 'calendar', 'route' => null],
             ['label' => 'Kelas', 'icon' => 'classes', 'route' => 'admin.kelas'],
             ['label' => 'Chat', 'icon' => 'chat', 'route' => null],

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAdministrasiController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminKelasController;
 use App\Http\Controllers\AuthController;
@@ -23,6 +24,13 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin')
         ->group(function () {
             Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
+            Route::get('/administrasi', [AdminAdministrasiController::class, 'index'])->name('administrasi');
+            Route::post('/administrasi/{kelas}/siswa', [AdminAdministrasiController::class, 'assignSiswa'])
+                ->name('administrasi.siswa.assign');
+            Route::delete('/administrasi/{kelas}/siswa/{siswaProfile}', [AdminAdministrasiController::class, 'removeSiswa'])
+                ->name('administrasi.siswa.remove');
+            Route::post('/administrasi/{kelas}/mapel', [AdminAdministrasiController::class, 'syncMapelGuru'])
+                ->name('administrasi.mapel.sync');
             Route::get('/kelas/nama-berikutnya', [AdminKelasController::class, 'previewClassName'])
                 ->name('kelas.next-name');
             Route::get('/kelas', [AdminKelasController::class, 'index'])->name('kelas');
