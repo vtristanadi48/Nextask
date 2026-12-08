@@ -87,7 +87,7 @@ class AdminAdministrasiTest extends TestCase
             ->assertSee('class="dashboard-sidebar-link is-active"', false);
     }
 
-    public function test_class_students_and_subject_assignments_continue_in_columns_of_five(): void
+    public function test_class_students_and_subject_assignments_are_paginated_ten_per_page(): void
     {
         $admin = User::factory()->withRole('admin')->create();
         $teacherProfile = $this->createTeacher('Guru Wali', '198501012010011001');
@@ -97,18 +97,18 @@ class AdminAdministrasiTest extends TestCase
             'wali_kelas_id' => $teacherProfile->getKey(),
         ]);
 
-        foreach (range(1, 6) as $index) {
+        foreach (range(1, 12) as $index) {
             $student = User::factory()->withRole('siswa')->create([
                 'name' => 'Siswa '.$index,
             ]);
             $student->siswaProfile()->create([
-                'nisn' => str_pad((string) $index, 10, '0', STR_PAD_LEFT),
+                'nisn' => sprintf('%010d', $index),
                 'kelas_id' => $kelas->getKey(),
             ]);
 
             $subject = MataPelajaran::query()->create([
-                'kode_mapel' => 'MAP'.str_pad((string) $index, 2, '0', STR_PAD_LEFT),
-                'nama_mapel' => 'Mata Pelajaran '.$index,
+                'kode_mapel' => 'MAP'.sprintf('%02d', $index),
+                'nama_mapel' => 'Mata Pelajaran '.sprintf('%02d', $index),
             ]);
             GuruKelasMapel::query()->create([
                 'guru_profile_id' => $teacherProfile->getKey(),
@@ -120,14 +120,28 @@ class AdminAdministrasiTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]))
             ->assertOk()
-            ->assertSee('data-student-column-size="5"', false)
-            ->assertSee('data-student-column-size="1"', false)
-            ->assertSee('data-teacher-column-size="5"', false)
-            ->assertSee('data-teacher-column-size="1"', false)
+            ->assertSee('Menampilkan 1–10 dari 12')
+            ->assertSee('Siswa 10')
+            ->assertDontSee('Siswa 11')
+            ->assertSee('Mata Pelajaran 10')
+            ->assertSee('data-assigned-subject="Mata Pelajaran 10"', false)
+            ->assertDontSee('data-assigned-subject="Mata Pelajaran 11"', false)
+            ->assertSee('siswa_page=2', false)
+            ->assertSee('mapel_page=2', false)
             ->assertSee('Wali Kelas')
-            ->assertSee('Guru Wali')
-            ->assertSee('Mata Pelajaran 1')
-            ->assertSee('Mata Pelajaran 6');
+            ->assertSee('Guru Wali');
+
+        $this->get(route('admin.administrasi', [
+            'kelas_id' => $kelas->getKey(),
+            'siswa_page' => 2,
+            'mapel_page' => 2,
+        ]))
+            ->assertOk()
+            ->assertSee('Menampilkan 11–12 dari 12')
+            ->assertSee('Siswa 11')
+            ->assertSee('Siswa 12')
+            ->assertSee('data-assigned-subject="Mata Pelajaran 11"', false)
+            ->assertSee('data-assigned-subject="Mata Pelajaran 12"', false);
     }
 
     public function test_class_jurusan_is_read_only_in_administrasi_and_remains_editable_in_master_data(): void

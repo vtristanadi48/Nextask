@@ -55,12 +55,33 @@ class AdminAdministrasiController extends Controller
                 ->with([
                     'jurusan',
                     'waliKelas.user',
-                    'siswaProfiles.user',
-                    'guruKelasMapels.guruProfile.user',
-                    'guruKelasMapels.mataPelajaran',
                 ])
                 ->withCount('siswaProfiles')
                 ->find($selectedKelasId);
+        $activeStudents = $activeKelas
+            ? SiswaProfile::query()
+                ->where('kelas_id', $activeKelas->getKey())
+                ->with('user')
+                ->orderBy('id')
+                ->paginate(10, ['*'], 'siswa_page')
+                ->withQueryString()
+            : null;
+        $teacherAssignments = $activeKelas
+            ? GuruKelasMapel::query()
+                ->where('guru_kelas_mapels.kelas_id', $activeKelas->getKey())
+                ->join('mata_pelajarans', 'guru_kelas_mapels.mata_pelajaran_id', '=', 'mata_pelajarans.id')
+                ->select('guru_kelas_mapels.*')
+                ->with(['guruProfile.user', 'mataPelajaran'])
+                ->orderBy('mata_pelajarans.nama_mapel')
+                ->orderBy('guru_kelas_mapels.id')
+                ->paginate(10, ['guru_kelas_mapels.*'], 'mapel_page')
+                ->withQueryString()
+            : null;
+        $activeAssignments = $activeKelas
+            ? GuruKelasMapel::query()
+                ->where('kelas_id', $activeKelas->getKey())
+                ->get(['id', 'mata_pelajaran_id', 'guru_profile_id'])
+            : collect();
         $unassignedStudents = SiswaProfile::query()
             ->whereNull('kelas_id')
             ->whereHas('user.role', fn (Builder $query): Builder => $query->where('name', 'siswa'))
@@ -81,7 +102,7 @@ class AdminAdministrasiController extends Controller
         $subjectOptions = MataPelajaran::query()
             ->orderBy('nama_mapel')
             ->get()
-            ->map(function (MataPelajaran $subject) use ($activeKelas, $subjectQualifications, $teacherProfiles): array {
+            ->map(function (MataPelajaran $subject) use ($activeAssignments, $subjectQualifications, $teacherProfiles): array {
                 $teachers = $subjectQualifications
                     ->get($subject->getKey(), collect())
                     ->pluck('guruProfile')
@@ -94,9 +115,10 @@ class AdminAdministrasiController extends Controller
                     $teachers = $teacherProfiles->values();
                 }
 
-                $currentAssignment = $activeKelas?->guruKelasMapels
+                $currentAssignment = $activeAssignments
                     ->firstWhere('mata_pelajaran_id', $subject->getKey());
-                $currentTeacher = $currentAssignment?->guruProfile;
+                $currentTeacher = $teacherProfiles
+                    ->firstWhere('id', $currentAssignment?->guru_profile_id);
 
                 if ($currentTeacher?->user?->role?->name === 'guru' && ! $teachers->contains('id', $currentTeacher->getKey())) {
                     $teachers->push($currentTeacher);
@@ -119,6 +141,9 @@ class AdminAdministrasiController extends Controller
             'kelasCards' => $kelasCards,
             'kelasOptions' => $kelasOptions,
             'activeKelas' => $activeKelas,
+            'activeStudents' => $activeStudents,
+            'activeAssignments' => $activeAssignments,
+            'teacherAssignments' => $teacherAssignments,
             'unassignedStudents' => $unassignedStudents,
             'subjectOptions' => $subjectOptions,
         ]);

@@ -7,17 +7,8 @@
         $selectedStudentIds = collect(old('siswa_profile_ids', []))->map(fn ($id): string => (string) $id)->all();
         $selectedSubjectIds = collect(old(
             'mata_pelajaran_ids',
-            $activeKelas?->guruKelasMapels->pluck('mata_pelajaran_id')->all() ?? [],
+            $activeAssignments->pluck('mata_pelajaran_id')->all(),
         ))->map(fn ($id): string => (string) $id)->all();
-        $studentColumns = $activeKelas
-            ? $activeKelas->siswaProfiles->values()->chunk(5)
-            : collect();
-        $teacherAssignments = $activeKelas
-            ? $activeKelas->guruKelasMapels
-                ->sortBy(fn ($assignment) => $assignment->mataPelajaran?->nama_mapel)
-                ->values()
-            : collect();
-        $teacherAssignmentColumns = $teacherAssignments->chunk(5);
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -173,7 +164,7 @@
                     <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex flex-col gap-1">
                             <h3 class="font-bold text-slate-900" id="class-students-title">Siswa di Kelas</h3>
-                            <p class="text-sm text-slate-500">{{ $activeKelas->siswaProfiles->count() }} siswa ditempatkan · maksimal 5 siswa per kolom</p>
+                            <p class="text-sm text-slate-500">{{ $activeStudents->total() }} siswa ditempatkan</p>
                         </div>
                         <button
                             class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -184,38 +175,38 @@
                             <span aria-hidden="true">+</span> Tambah Siswa ke Kelas
                         </button>
                     </header>
-                    @if ($studentColumns->isEmpty())
+                    @if ($activeStudents->isEmpty())
                         <p class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Belum ada siswa yang ditempatkan di kelas ini.</p>
                     @else
-                        <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-                            @foreach ($studentColumns as $studentColumn)
-                                <div class="overflow-x-auto rounded-xl border border-slate-200" data-student-column-size="{{ $studentColumn->count() }}">
-                                    <table class="w-full min-w-[30rem] text-left text-sm">
-                                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            <tr>
-                                                <th class="px-3 py-3">Nama Siswa</th>
-                                                <th class="px-3 py-3">NISN</th>
-                                                <th class="px-3 py-3 text-right">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100">
-                                            @foreach ($studentColumn as $siswaProfile)
-                                                <tr>
-                                                    <td class="px-3 py-3 font-medium text-slate-800">{{ $siswaProfile->user?->name ?? 'Akun siswa tidak tersedia' }}</td>
-                                                    <td class="px-3 py-3 text-slate-600">{{ $siswaProfile->nisn }}</td>
-                                                    <td class="px-3 py-3 text-right">
-                                                        <form method="POST" action="{{ route('admin.administrasi.siswa.remove', [$activeKelas, $siswaProfile]) }}" onsubmit="return confirm('Keluarkan siswa ini dari kelas? Akun siswa tidak akan dihapus.')">
-                                                            @csrf
-                                                            @method('DELETE')
-                                                            <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50" type="submit">Keluarkan</button>
-                                                        </form>
-                                                    </td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @endforeach
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full min-w-[32rem] text-left text-sm">
+                                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    <tr>
+                                        <th class="px-3 py-3">Nama Siswa</th>
+                                        <th class="px-3 py-3">NISN</th>
+                                        <th class="px-3 py-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach ($activeStudents as $siswaProfile)
+                                        <tr>
+                                            <td class="px-3 py-3 font-medium text-slate-800">{{ $siswaProfile->user?->name ?? 'Akun siswa tidak tersedia' }}</td>
+                                            <td class="px-3 py-3 text-slate-600">{{ $siswaProfile->nisn }}</td>
+                                            <td class="px-3 py-3 text-right">
+                                                <form method="POST" action="{{ route('admin.administrasi.siswa.remove', [$activeKelas, $siswaProfile]) }}" onsubmit="return confirm('Keluarkan siswa ini dari kelas? Akun siswa tidak akan dihapus.')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50" type="submit">Keluarkan</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p class="text-sm text-slate-500">Menampilkan {{ $activeStudents->firstItem() }}–{{ $activeStudents->lastItem() }} dari {{ $activeStudents->total() }}</p>
+                            {{ $activeStudents->onEachSide(1)->links() }}
                         </div>
                     @endif
                 </section>
@@ -224,7 +215,7 @@
                     <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex flex-col gap-1">
                             <h3 class="font-bold text-slate-900" id="class-subjects-title">Informasi Wali Kelas & Pengajaran</h3>
-                            <p class="text-sm text-slate-500">{{ $teacherAssignments->unique('mata_pelajaran_id')->count() }} mata pelajaran diatur · maksimal 5 baris per kolom</p>
+                            <p class="text-sm text-slate-500">{{ $teacherAssignments->total() }} mata pelajaran dan guru ditampilkan</p>
                         </div>
                         <button
                             class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -241,30 +232,30 @@
                         <dd class="font-semibold text-blue-900">{{ $activeKelas->waliKelas?->user?->name ?? 'Belum diatur' }}</dd>
                     </dl>
 
-                    @if ($teacherAssignmentColumns->isEmpty())
+                    @if ($teacherAssignments->isEmpty())
                         <p class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Belum ada mata pelajaran dan guru yang ditugaskan.</p>
                     @else
-                        <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-                            @foreach ($teacherAssignmentColumns as $teacherColumn)
-                                <div class="overflow-x-auto rounded-xl border border-slate-200" data-teacher-column-size="{{ $teacherColumn->count() }}">
-                                    <table class="w-full min-w-[24rem] text-left text-sm">
-                                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                            <tr>
-                                                <th class="px-3 py-3">Mata Pelajaran</th>
-                                                <th class="px-3 py-3">Guru Pengajar</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100">
-                                            @foreach ($teacherColumn as $assignment)
-                                                <tr>
-                                                    <td class="px-3 py-3 font-medium text-slate-800">{{ $assignment->mataPelajaran?->nama_mapel ?? 'Mata pelajaran tidak tersedia' }}</td>
-                                                    <td class="px-3 py-3 text-slate-600">{{ $assignment->guruProfile?->user?->name ?? 'Guru belum tersedia' }}</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @endforeach
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full min-w-[24rem] text-left text-sm">
+                                <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    <tr>
+                                        <th class="px-3 py-3">Mata Pelajaran</th>
+                                        <th class="px-3 py-3">Guru Pengajar</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach ($teacherAssignments as $assignment)
+                                        <tr data-assigned-subject="{{ $assignment->mataPelajaran?->nama_mapel }}">
+                                            <td class="px-3 py-3 font-medium text-slate-800">{{ $assignment->mataPelajaran?->nama_mapel ?? 'Mata pelajaran tidak tersedia' }}</td>
+                                            <td class="px-3 py-3 text-slate-600">{{ $assignment->guruProfile?->user?->name ?? 'Guru belum tersedia' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p class="text-sm text-slate-500">Menampilkan {{ $teacherAssignments->firstItem() }}–{{ $teacherAssignments->lastItem() }} dari {{ $teacherAssignments->total() }}</p>
+                            {{ $teacherAssignments->onEachSide(1)->links() }}
                         </div>
                     @endif
                 </section>
@@ -423,13 +414,13 @@
                 });
             });
 
-            @if ($errors->has('siswa_profile_ids') || $errors->has('siswa_profile_ids.*'))
+            if (@json($errors->has('siswa_profile_ids') || $errors->has('siswa_profile_ids.*'))) {
                 studentDialog?.showModal();
-            @endif
+            }
 
-            @if ($errors->has('mata_pelajaran_ids') || $errors->has('mata_pelajaran_ids.*') || $errors->has('guru_profile_ids.*'))
+            if (@json($errors->has('mata_pelajaran_ids') || $errors->has('mata_pelajaran_ids.*') || $errors->has('guru_profile_ids.*'))) {
                 subjectDialog?.showModal();
-            @endif
+            }
         })();
     </script>
 @endsection
