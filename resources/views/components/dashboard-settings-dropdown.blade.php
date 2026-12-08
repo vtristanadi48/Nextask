@@ -24,18 +24,10 @@
     >
         <h2 class="dashboard-navbar-dropdown-title" id="dashboard-settings-heading">Pengaturan</h2>
         <div class="dashboard-navbar-settings-list">
-            <button class="dashboard-navbar-settings-item" type="button" disabled>
-                <span>Pengaturan Profil</span>
-                <small>Belum tersedia</small>
-            </button>
             <a class="dashboard-navbar-settings-item" href="{{ route('account.settings') }}">
-                <span>Pengaturan Akun</span>
+                <span>Pengaturan Profile</span>
                 <small>Profil dan keamanan</small>
             </a>
-            <button class="dashboard-navbar-settings-item" type="button" disabled>
-                <span>Pengaturan Preferensi</span>
-                <small>Belum tersedia</small>
-            </button>
             <button
                 class="dashboard-navbar-settings-item dashboard-theme-toggle"
                 type="button"

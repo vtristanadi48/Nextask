@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Kelas;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -93,6 +95,10 @@ class AccountSettingsTest extends TestCase
             'email' => 'new@example.test',
         ])->assertRedirect(route('login'));
 
+        $this->patch(route('account.settings.photo'), [
+            'profile_photo' => $this->validPngUpload(),
+        ])->assertRedirect(route('login'));
+
         $this->patch(route('account.settings.password'), [
             'current_password' => 'current-password',
             'password' => 'new-password',
@@ -122,6 +128,117 @@ class AccountSettingsTest extends TestCase
             ->assertSee('Data profil belum tersedia')
             ->assertSee('Belum memiliki kelas')
             ->assertDontSee('name="no_hp"', false);
+    }
+
+    public function test_user_can_upload_and_replace_their_profile_photo(): void
+    {
+        Storage::fake('public');
+
+        $previousPath = 'profile-photos/previous.png';
+        $user = User::factory()->withRole('admin')->create([
+            'profile_photo_path' => $previousPath,
+        ]);
+        Storage::disk('public')->put($previousPath, 'previous photo');
+
+        $this->actingAs($user)
+            ->from(route('account.settings'))
+            ->patch(route('account.settings.photo'), [
+                'profile_photo' => $this->validPngUpload(),
+            ])
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHas('status', 'Foto profil berhasil diperbarui.');
+
+        $newPath = $user->fresh()->profile_photo_path;
+
+        $this->assertIsString($newPath);
+        $this->assertNotSame($previousPath, $newPath);
+        $this->assertDatabaseHas('users', [
+            'id' => $user->getKey(),
+            'profile_photo_path' => $newPath,
+        ]);
+        Storage::disk('public')->assertExists($newPath);
+        Storage::disk('public')->assertMissing($previousPath);
+
+        $this->actingAs($user->fresh())
+            ->get(route('account.settings'))
+            ->assertOk()
+            ->assertSee('src="'.Storage::disk('public')->url($newPath).'"', false)
+            ->assertSee('Status Akun')
+            ->assertSee('name="profile_photo"', false)
+            ->assertSee('Sesuaikan Foto Profil')
+            ->assertSee('data-profile-photo-editor', false)
+            ->assertSee('data-profile-photo-viewport', false)
+            ->assertSee('aria-label="Gunakan dan simpan foto ini"', false)
+            ->assertDontSee('Simpan Foto')
+            ->assertSee('object-cover', false);
+    }
+
+    public function test_user_cannot_upload_a_non_image_as_their_profile_photo(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($user)
+            ->from(route('account.settings'))
+            ->patch(route('account.settings.photo'), [
+                'profile_photo' => UploadedFile::fake()->create('document.pdf', 1, 'application/pdf'),
+            ])
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHasErrors([
+                'profile_photo' => 'File harus berupa gambar.',
+            ]);
+
+        $this->assertNull($user->fresh()->profile_photo_path);
+        Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_user_cannot_upload_a_profile_photo_with_an_unapproved_extension(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($user)
+            ->from(route('account.settings'))
+            ->patch(route('account.settings.photo'), [
+                'profile_photo' => $this->validPngUpload('profile.svg'),
+            ])
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHasErrors([
+                'profile_photo' => 'Nama file harus menggunakan format JPG, PNG, atau WebP.',
+            ]);
+
+        $this->assertNull($user->fresh()->profile_photo_path);
+        Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_user_cannot_upload_a_profile_photo_larger_than_five_megabytes(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->withRole('admin')->create();
+        $pngContents = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+            true,
+        );
+        $this->assertIsString($pngContents);
+
+        $this->actingAs($user)
+            ->from(route('account.settings'))
+            ->patch(route('account.settings.photo'), [
+                'profile_photo' => UploadedFile::fake()->createWithContent(
+                    'large.png',
+                    $pngContents.str_repeat('x', 5 * 1024 * 1024),
+                ),
+            ])
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHasErrors([
+                'profile_photo' => 'Ukuran foto profil maksimal 5 MB.',
+            ]);
+
+        $this->assertNull($user->fresh()->profile_photo_path);
+        Storage::disk('public')->assertEmpty();
     }
 
     public function test_user_can_update_their_name_email_and_available_phone_number(): void
@@ -259,5 +376,16 @@ class AccountSettingsTest extends TestCase
             ->assertSessionHas('status', 'Kata sandi berhasil diperbarui.');
 
         $this->assertTrue(Hash::check('new-password', $user->fresh()->password));
+    }
+
+    private function validPngUpload(string $name = 'profile.png'): UploadedFile
+    {
+        $pngContents = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+            true,
+        );
+        $this->assertIsString($pngContents);
+
+        return UploadedFile::fake()->createWithContent($name, $pngContents);
     }
 }

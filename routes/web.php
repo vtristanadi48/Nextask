@@ -20,6 +20,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/pengaturan-akun', [AccountSettingsController::class, 'index'])->name('account.settings');
+    Route::patch('/pengaturan-akun/foto', [AccountSettingsController::class, 'updateProfilePhoto'])
+        ->name('account.settings.photo');
     Route::patch('/pengaturan-akun/profil', [AccountSettingsController::class, 'updateProfile'])
         ->name('account.settings.profile');
     Route::patch('/pengaturan-akun/password', [AccountSettingsController::class, 'updatePassword'])

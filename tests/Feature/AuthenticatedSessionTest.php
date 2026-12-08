@@ -163,7 +163,7 @@ class AuthenticatedSessionTest extends TestCase
             ->assertDontSee('Lanjutkan Tugas');
     }
 
-    public function test_dashboard_dropdowns_explain_features_that_are_not_available_yet(): void
+    public function test_dashboard_dropdowns_show_profile_and_dark_mode_settings(): void
     {
         $this->withoutVite();
 
@@ -174,13 +174,12 @@ class AuthenticatedSessionTest extends TestCase
             ->assertOk()
             ->assertSee('Fitur Chat belum tersedia.')
             ->assertSee('Tidak ada notifikasi baru.')
-            ->assertSee('Pengaturan Profil')
-            ->assertSee('Pengaturan Akun')
-            ->assertSee('Pengaturan Preferensi')
-            ->assertSeeInOrder(['Pengaturan Preferensi', 'data-theme-toggle', 'Mode Gelap'], false)
+            ->assertSeeInOrder(['Pengaturan Profile', 'data-theme-toggle', 'Mode Gelap'], false)
+            ->assertSee('href="'.route('account.settings').'"', false)
+            ->assertDontSee('Pengaturan Preferensi')
+            ->assertDontSee('Pengaturan Akun')
             ->assertSee('role="switch"', false)
-            ->assertSee('aria-checked="false"', false)
-            ->assertSee('disabled', false);
+            ->assertSee('aria-checked="false"', false);
     }
 
     public function test_authenticated_users_are_redirected_to_their_dashboard_from_login(): void

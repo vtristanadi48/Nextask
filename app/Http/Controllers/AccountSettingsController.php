@@ -9,9 +9,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 
 class AccountSettingsController extends Controller
 {
@@ -78,6 +81,50 @@ class AccountSettingsController extends Controller
         });
 
         return back()->with('status', 'Informasi profil berhasil diperbarui.');
+    }
+
+    public function updateProfilePhoto(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'profile_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'profile_photo.required' => 'Silakan pilih foto profil terlebih dahulu.',
+            'profile_photo.image' => 'File harus berupa gambar.',
+            'profile_photo.mimes' => 'Foto profil hanya boleh berformat JPG, PNG, atau WebP.',
+            'profile_photo.extensions' => 'Nama file harus menggunakan format JPG, PNG, atau WebP.',
+            'profile_photo.max' => 'Ukuran foto profil maksimal 5 MB.',
+        ], [
+            'profile_photo' => 'foto profil',
+        ]);
+
+        $user = $request->user();
+        $disk = Storage::disk('public');
+        $previousPath = $user->profile_photo_path;
+        $photoPath = $validated['profile_photo']->storePublicly('profile-photos', 'public');
+
+        if (! is_string($photoPath)) {
+            throw new RuntimeException('Foto profil gagal disimpan.');
+        }
+
+        if (! $user->update(['profile_photo_path' => $photoPath])) {
+            if (! $disk->delete($photoPath)) {
+                Log::error('Failed to clean up an unsaved profile photo.', [
+                    'user_id' => $user->getKey(),
+                    'path' => $photoPath,
+                ]);
+            }
+
+            throw new RuntimeException('Foto profil gagal diperbarui.');
+        }
+
+        if ($previousPath !== null && $previousPath !== $photoPath && ! $disk->delete($previousPath)) {
+            Log::warning('Failed to remove a replaced profile photo.', [
+                'user_id' => $user->getKey(),
+                'path' => $previousPath,
+            ]);
+        }
+
+        return back()->with('status', 'Foto profil berhasil diperbarui.');
     }
 
     public function updatePassword(Request $request): RedirectResponse
