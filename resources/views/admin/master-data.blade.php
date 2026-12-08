@@ -218,7 +218,7 @@
                             <th class="px-5 py-3 text-right sm:px-6">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody>
                         @forelse ($records as $record)
                             @php
                                 $recordId = $record->getKey();

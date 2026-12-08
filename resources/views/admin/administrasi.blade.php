@@ -187,7 +187,7 @@
                                         <th class="px-3 py-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-100">
+                                <tbody>
                                     @foreach ($activeStudents as $siswaProfile)
                                         <tr>
                                             <td class="px-3 py-3 font-medium text-slate-800">{{ $siswaProfile->user?->name ?? 'Akun siswa tidak tersedia' }}</td>
@@ -243,7 +243,7 @@
                                         <th class="px-3 py-3">Guru Pengajar</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-100">
+                                <tbody>
                                     @foreach ($teacherAssignments as $assignment)
                                         <tr data-assigned-subject="{{ $assignment->mataPelajaran?->nama_mapel }}">
                                             <td class="px-3 py-3 font-medium text-slate-800">{{ $assignment->mataPelajaran?->nama_mapel ?? 'Mata pelajaran tidak tersedia' }}</td>
