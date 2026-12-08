@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\GuruKelasMapel;
 use App\Models\GuruProfile;
+use App\Models\Jurusan;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\SiswaProfile;
@@ -22,6 +23,7 @@ class AdminAdministrasiController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'tingkat' => ['nullable', Rule::in(['X', 'XI', 'XII'])],
+            'jurusan_id' => ['nullable', 'integer', Rule::exists('jurusans', 'id')],
             'kelas_id' => ['nullable', 'integer', Rule::exists('kelas', 'id')],
         ]);
         $search = trim($filters['search'] ?? '');
@@ -43,21 +45,17 @@ class AdminAdministrasiController extends Controller
             $kelasCardsQuery->where('tingkat', $filters['tingkat']);
         }
 
+        if (isset($filters['jurusan_id'])) {
+            $kelasCardsQuery->where('jurusan_id', $filters['jurusan_id']);
+        }
+
         $kelasCards = $kelasCardsQuery->get();
-        $kelasOptions = Kelas::query()
-            ->orderBy('tingkat')
-            ->orderBy('nama_kelas')
-            ->get(['id', 'nama_kelas', 'tingkat']);
-        $selectedKelasId = $filters['kelas_id'] ?? $kelasOptions->first()?->getKey();
-        $activeKelas = $selectedKelasId === null
-            ? null
-            : Kelas::query()
-                ->with([
-                    'jurusan',
-                    'waliKelas.user',
-                ])
-                ->withCount('siswaProfiles')
-                ->find($selectedKelasId);
+        $jurusanOptions = Jurusan::query()
+            ->orderBy('nama_jurusan')
+            ->get(['id', 'nama_jurusan']);
+        $hasClasses = Kelas::query()->exists();
+        $activeKelas = $kelasCards->firstWhere('id', $filters['kelas_id'] ?? null)
+            ?? $kelasCards->first();
         $activeStudents = $activeKelas
             ? SiswaProfile::query()
                 ->where('kelas_id', $activeKelas->getKey())
@@ -138,8 +136,10 @@ class AdminAdministrasiController extends Controller
         return view('admin.administrasi', [
             'search' => $search,
             'tingkat' => $filters['tingkat'] ?? '',
+            'jurusanId' => $filters['jurusan_id'] ?? '',
             'kelasCards' => $kelasCards,
-            'kelasOptions' => $kelasOptions,
+            'jurusanOptions' => $jurusanOptions,
+            'hasClasses' => $hasClasses,
             'activeKelas' => $activeKelas,
             'activeStudents' => $activeStudents,
             'activeAssignments' => $activeAssignments,

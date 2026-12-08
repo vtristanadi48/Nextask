@@ -79,12 +79,56 @@ class AdminAdministrasiTest extends TestCase
             ->assertSee('Jurusan belum diatur')
             ->assertSee('name="search"', false)
             ->assertSee('name="tingkat"', false)
-            ->assertSee('name="kelas_id"', false)
+            ->assertSee('name="jurusan_id"', false)
             ->assertSee('href="'.str_replace('&', '&amp;', route('admin.administrasi', [
                 'search' => 'X',
                 'kelas_id' => $kelas->getKey(),
             ])).'"', false)
             ->assertSee('class="dashboard-sidebar-link is-active"', false);
+    }
+
+    public function test_admin_can_filter_classes_by_jurusan_and_the_active_class_matches_the_filter(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $jurusan = $this->createJurusan();
+        $otherJurusan = Jurusan::query()->create([
+            'kode_jurusan' => 'TKJ',
+            'nama_jurusan' => 'Teknik Komputer dan Jaringan',
+        ]);
+        $kelas = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusan->getKey(),
+        ]);
+        Kelas::query()->create([
+            'nama_kelas' => 'X TKJ 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $otherJurusan->getKey(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.administrasi', ['jurusan_id' => $jurusan->getKey()]))
+            ->assertOk()
+            ->assertSee('X RPL 1')
+            ->assertDontSee('X TKJ 1')
+            ->assertSee('id="active-class-title">X RPL 1</h2>', false)
+            ->assertSee('name="jurusan_id"', false)
+            ->assertSee('value="'.$jurusan->getKey().'" selected', false)
+            ->assertSee('href="'.str_replace('&', '&amp;', route('admin.administrasi', [
+                'jurusan_id' => $jurusan->getKey(),
+                'kelas_id' => $kelas->getKey(),
+            ])).'"', false);
+    }
+
+    public function test_admin_cannot_filter_classes_by_an_unknown_jurusan(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->from(route('admin.administrasi'))
+            ->get(route('admin.administrasi', ['jurusan_id' => 999]))
+            ->assertRedirect(route('admin.administrasi'))
+            ->assertSessionHasErrors('jurusan_id');
     }
 
     public function test_class_students_and_subject_assignments_are_paginated_ten_per_page(): void
@@ -160,7 +204,6 @@ class AdminAdministrasiTest extends TestCase
             ->assertSee('X RPL 1')
             ->assertSee('Rekayasa Perangkat Lunak')
             ->assertSee('Jurusan kelas dikelola melalui Master Data.')
-            ->assertDontSee('name="jurusan_id"', false)
             ->assertDontSee('Simpan Jurusan')
             ->assertSee(route('admin.master-data', ['tab' => 'kelas']));
 

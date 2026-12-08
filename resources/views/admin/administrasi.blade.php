@@ -71,15 +71,14 @@
                     </select>
                 </label>
                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
-                    Kelas Aktif
-                    <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="kelas_id">
-                        @forelse ($kelasOptions as $kelasOption)
-                            <option value="{{ $kelasOption->getKey() }}" @selected((string) $activeKelas?->getKey() === (string) $kelasOption->getKey())>
-                                {{ $kelasOption->nama_kelas }}
+                    Jurusan
+                    <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="jurusan_id">
+                        <option value="">Semua Jurusan</option>
+                        @foreach ($jurusanOptions as $jurusanOption)
+                            <option value="{{ $jurusanOption->getKey() }}" @selected((string) $jurusanId === (string) $jurusanOption->getKey())>
+                                {{ $jurusanOption->nama_jurusan }}
                             </option>
-                        @empty
-                            <option value="">Belum ada kelas</option>
-                        @endforelse
+                        @endforeach
                     </select>
                 </label>
                 <button class="self-end rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" type="submit">
@@ -98,9 +97,9 @@
             </div>
             @if ($kelasCards->isEmpty())
                 <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
-                    <p class="font-semibold text-slate-800">{{ $kelasOptions->isEmpty() ? 'Belum ada kelas' : 'Kelas tidak ditemukan' }}</p>
+                    <p class="font-semibold text-slate-800">{{ $hasClasses ? 'Kelas tidak ditemukan' : 'Belum ada kelas' }}</p>
                     <p class="mt-1 text-sm text-slate-500">
-                        {{ $kelasOptions->isEmpty() ? 'Tambahkan data kelas melalui Master Data terlebih dahulu.' : 'Ubah kata pencarian atau filter tingkat.' }}
+                        {{ $hasClasses ? 'Ubah kata pencarian atau filter jurusan dan tingkat.' : 'Tambahkan data kelas melalui Master Data terlebih dahulu.' }}
                     </p>
                 </div>
             @else
@@ -110,6 +109,7 @@
                             $cardQuery = array_filter([
                                 'search' => $search,
                                 'tingkat' => $tingkat,
+                                'jurusan_id' => $jurusanId,
                                 'kelas_id' => $kelasCard->getKey(),
                             ], fn ($value): bool => $value !== '');
                             $cardIsActive = $activeKelas?->is($kelasCard) ?? false;
