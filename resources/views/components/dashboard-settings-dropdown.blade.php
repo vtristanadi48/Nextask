@@ -28,10 +28,10 @@
                 <span>Pengaturan Profil</span>
                 <small>Belum tersedia</small>
             </button>
-            <button class="dashboard-navbar-settings-item" type="button" disabled>
+            <a class="dashboard-navbar-settings-item" href="{{ route('account.settings') }}">
                 <span>Pengaturan Akun</span>
-                <small>Belum tersedia</small>
-            </button>
+                <small>Profil dan keamanan</small>
+            </a>
             <button class="dashboard-navbar-settings-item" type="button" disabled>
                 <span>Pengaturan Preferensi</span>
                 <small>Belum tersedia</small>

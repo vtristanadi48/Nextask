@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AdminAdministrasiController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminMasterDataController;
@@ -18,6 +19,12 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/pengaturan-akun', [AccountSettingsController::class, 'index'])->name('account.settings');
+    Route::patch('/pengaturan-akun/profil', [AccountSettingsController::class, 'updateProfile'])
+        ->name('account.settings.profile');
+    Route::patch('/pengaturan-akun/password', [AccountSettingsController::class, 'updatePassword'])
+        ->middleware('throttle:6,1')
+        ->name('account.settings.password');
 
     Route::prefix('admin')
         ->name('admin.')
