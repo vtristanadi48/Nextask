@@ -5,6 +5,15 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#f5f8fc">
         <title>@yield('title', 'Dashboard - Nextask')</title>
+        <script>
+            try {
+                if (window.localStorage.getItem('nextask-theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (error) {
+                console.error('Preferensi tema tidak dapat dibaca.', error);
+            }
+        </script>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="dashboard-page antialiased">

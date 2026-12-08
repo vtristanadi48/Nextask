@@ -36,6 +36,19 @@
                 <span>Pengaturan Preferensi</span>
                 <small>Belum tersedia</small>
             </button>
+            <button
+                class="dashboard-navbar-settings-item dashboard-theme-toggle"
+                type="button"
+                role="switch"
+                aria-label="Mode Gelap"
+                aria-checked="false"
+                data-theme-toggle
+            >
+                <span>Mode Gelap</span>
+                <span class="dashboard-theme-switch" aria-hidden="true">
+                    <span class="dashboard-theme-switch-thumb"></span>
+                </span>
+            </button>
         </div>
     </section>
 </div>

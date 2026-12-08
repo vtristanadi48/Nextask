@@ -1,5 +1,37 @@
 //
 
+const themePreferenceKey = 'nextask-theme';
+const themeToggle = document.querySelector('[data-theme-toggle]');
+let isDarkMode = document.documentElement.classList.contains('dark');
+
+try {
+    isDarkMode = window.localStorage.getItem(themePreferenceKey) === 'dark';
+} catch (error) {
+    console.error('Preferensi tema tidak dapat dibaca.', error);
+}
+
+const applyTheme = (isDark) => {
+    document.documentElement.classList.toggle('dark', isDark);
+    themeToggle?.setAttribute('aria-checked', String(isDark));
+    document.querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', isDark ? '#0b1220' : '#f5f8fc');
+};
+
+applyTheme(isDarkMode);
+
+if (themeToggle instanceof HTMLButtonElement) {
+    themeToggle.addEventListener('click', () => {
+        isDarkMode = themeToggle.getAttribute('aria-checked') !== 'true';
+        applyTheme(isDarkMode);
+
+        try {
+            window.localStorage.setItem(themePreferenceKey, isDarkMode ? 'dark' : 'light');
+        } catch (error) {
+            console.error('Preferensi tema tidak dapat disimpan.', error);
+        }
+    });
+}
+
 document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
     if (!(toggle instanceof HTMLButtonElement)) {
         return;

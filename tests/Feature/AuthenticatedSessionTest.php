@@ -177,6 +177,9 @@ class AuthenticatedSessionTest extends TestCase
             ->assertSee('Pengaturan Profil')
             ->assertSee('Pengaturan Akun')
             ->assertSee('Pengaturan Preferensi')
+            ->assertSeeInOrder(['Pengaturan Preferensi', 'data-theme-toggle', 'Mode Gelap'], false)
+            ->assertSee('role="switch"', false)
+            ->assertSee('aria-checked="false"', false)
             ->assertSee('disabled', false);
     }
 
