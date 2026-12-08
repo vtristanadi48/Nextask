@@ -6,6 +6,26 @@
     @php
         $updateUrlTemplate = route('admin.master-data.update', ['tab' => $tab, 'id' => '__record__']);
         $storeUrl = route('admin.master-data.store', ['tab' => $tab]);
+        $nameSort = match ($tab) {
+            'guru', 'siswa' => 'name',
+            'kelas' => 'nama_kelas',
+            'jurusan' => 'nama_jurusan',
+            'mapel' => 'nama_mapel',
+        };
+        $sortUrl = fn (string $column): string => request()->fullUrlWithQuery([
+            'tab' => $tab,
+            'search' => $search,
+            'sort' => $column,
+            'direction' => $sort === $column && $direction === 'asc' ? 'desc' : 'asc',
+            'page' => 1,
+        ]);
+        $quickSortUrl = fn (string $column, string $sortDirection): string => request()->fullUrlWithQuery([
+            'tab' => $tab,
+            'search' => $search,
+            'sort' => $column,
+            'direction' => $sortDirection,
+            'page' => 1,
+        ]);
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -67,6 +87,9 @@
                 <div class="flex flex-col gap-3 sm:flex-row">
                     <form class="flex gap-2" method="GET" action="{{ route('admin.master-data') }}" role="search">
                         <input type="hidden" name="tab" value="{{ $tab }}">
+                        <input type="hidden" name="sort" value="{{ $sort }}">
+                        <input type="hidden" name="direction" value="{{ $direction }}">
+                        <input type="hidden" name="page" value="1">
                         <label class="sr-only" for="master-data-search">Cari {{ strtolower($tabLabel) }}</label>
                         <input
                             class="min-w-0 flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 sm:w-64"
@@ -81,6 +104,21 @@
                             Cari
                         </button>
                     </form>
+
+                    <details class="relative">
+                        <summary class="flex cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M8 4v16m0 0-3-3m3 3 3-3M16 20V4m0 0-3 3m3-3 3 3"/>
+                            </svg>
+                            Urutkan
+                        </summary>
+                        <div class="absolute right-0 z-20 mt-2 flex w-48 flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                            <a class="rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-blue-50 hover:text-blue-700" href="{{ $quickSortUrl('created_at', 'desc') }}">Terbaru</a>
+                            <a class="rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-blue-50 hover:text-blue-700" href="{{ $quickSortUrl('created_at', 'asc') }}">Terlama</a>
+                            <a class="rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-blue-50 hover:text-blue-700" href="{{ $quickSortUrl($nameSort, 'asc') }}">Nama A-Z</a>
+                            <a class="rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-blue-50 hover:text-blue-700" href="{{ $quickSortUrl($nameSort, 'desc') }}">Nama Z-A</a>
+                        </div>
+                    </details>
 
                     <button
                         class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
@@ -100,26 +138,81 @@
                     <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
                             @if ($tab === 'guru')
-                                <th class="px-5 py-3 sm:px-6">Nama Guru</th>
-                                <th class="px-4 py-3">NIP</th>
+                                <th class="px-5 py-3 sm:px-6">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('name') }}" aria-label="Urutkan berdasarkan nama guru">
+                                        Nama Guru
+                                        <span class="{{ $sort === 'name' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'name' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
+                                <th class="px-4 py-3">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('nip') }}" aria-label="Urutkan berdasarkan NIP">
+                                        NIP
+                                        <span class="{{ $sort === 'nip' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'nip' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
                                 <th class="px-4 py-3">No. HP</th>
                             @elseif ($tab === 'siswa')
-                                <th class="px-5 py-3 sm:px-6">Nama Siswa</th>
-                                <th class="px-4 py-3">NISN</th>
-                                <th class="px-4 py-3">Kelas</th>
+                                <th class="px-5 py-3 sm:px-6">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('name') }}" aria-label="Urutkan berdasarkan nama siswa">
+                                        Nama Siswa
+                                        <span class="{{ $sort === 'name' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'name' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
+                                <th class="px-4 py-3">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('nisn') }}" aria-label="Urutkan berdasarkan NISN">
+                                        NISN
+                                        <span class="{{ $sort === 'nisn' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'nisn' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
+                                <th class="px-4 py-3">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('kelas') }}" aria-label="Urutkan berdasarkan kelas">
+                                        Kelas
+                                        <span class="{{ $sort === 'kelas' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'kelas' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
                             @elseif ($tab === 'kelas')
-                                <th class="px-5 py-3 sm:px-6">Nama Kelas</th>
-                                <th class="px-4 py-3">Tingkat</th>
+                                <th class="px-5 py-3 sm:px-6">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('nama_kelas') }}" aria-label="Urutkan berdasarkan nama kelas">
+                                        Nama Kelas
+                                        <span class="{{ $sort === 'nama_kelas' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'nama_kelas' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
+                                <th class="px-4 py-3">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('tingkat') }}" aria-label="Urutkan berdasarkan tingkat">
+                                        Tingkat
+                                        <span class="{{ $sort === 'tingkat' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'tingkat' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
                                 <th class="px-4 py-3">Jurusan</th>
                                 <th class="px-4 py-3">Wali Kelas</th>
                                 <th class="px-4 py-3">Jumlah Siswa</th>
                             @elseif ($tab === 'jurusan')
-                                <th class="px-5 py-3 sm:px-6">Kode Jurusan</th>
-                                <th class="px-4 py-3">Nama Jurusan</th>
+                                <th class="px-5 py-3 sm:px-6">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('kode_jurusan') }}" aria-label="Urutkan berdasarkan kode jurusan">
+                                        Kode Jurusan
+                                        <span class="{{ $sort === 'kode_jurusan' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'kode_jurusan' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
+                                <th class="px-4 py-3">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('nama_jurusan') }}" aria-label="Urutkan berdasarkan nama jurusan">
+                                        Nama Jurusan
+                                        <span class="{{ $sort === 'nama_jurusan' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'nama_jurusan' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
                                 <th class="px-4 py-3">Jumlah Kelas</th>
                             @else
-                                <th class="px-5 py-3 sm:px-6">Kode Mapel</th>
-                                <th class="px-4 py-3">Nama Mata Pelajaran</th>
+                                <th class="px-5 py-3 sm:px-6">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('kode_mapel') }}" aria-label="Urutkan berdasarkan kode mata pelajaran">
+                                        Kode Mapel
+                                        <span class="{{ $sort === 'kode_mapel' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'kode_mapel' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
+                                <th class="px-4 py-3">
+                                    <a class="inline-flex items-center gap-1.5" href="{{ $sortUrl('nama_mapel') }}" aria-label="Urutkan berdasarkan nama mata pelajaran">
+                                        Nama Mata Pelajaran
+                                        <span class="{{ $sort === 'nama_mapel' ? 'text-blue-700' : 'text-slate-400' }}" aria-hidden="true">{{ $sort === 'nama_mapel' ? ($direction === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                                    </a>
+                                </th>
                                 <th class="px-4 py-3">Penugasan</th>
                             @endif
                             <th class="px-5 py-3 text-right sm:px-6">Aksi</th>

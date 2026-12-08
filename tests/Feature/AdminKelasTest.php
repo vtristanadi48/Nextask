@@ -47,6 +47,192 @@ class AdminKelasTest extends TestCase
             ->assertSee('aria-current="page"', false);
     }
 
+    public function test_master_data_sorts_records_using_the_selected_whitelisted_column(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $jurusanRpl = Jurusan::query()->create([
+            'kode_jurusan' => 'RPL',
+            'nama_jurusan' => 'Rekayasa Perangkat Lunak',
+        ]);
+        $jurusanTjkt = Jurusan::query()->create([
+            'kode_jurusan' => 'TJKT',
+            'nama_jurusan' => 'Teknik Jaringan Komputer',
+        ]);
+        $classX = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+            'jurusan_id' => $jurusanRpl->getKey(),
+        ]);
+        $classXii = Kelas::query()->create([
+            'nama_kelas' => 'XII TJKT 1',
+            'tingkat' => 'XII',
+            'jurusan_id' => $jurusanTjkt->getKey(),
+        ]);
+
+        $teacherZulu = User::factory()->withRole('guru')->create(['name' => 'Guru Zulu']);
+        $teacherZulu->guruProfile()->create(['nip' => '198501012010011002']);
+        $teacherAlpha = User::factory()->withRole('guru')->create(['name' => 'Guru Alpha']);
+        $teacherAlpha->guruProfile()->create(['nip' => '198501012010011001']);
+
+        $studentZulu = User::factory()->withRole('siswa')->create(['name' => 'Siswa Zulu']);
+        $studentZulu->siswaProfile()->create([
+            'nisn' => '0000000002',
+            'kelas_id' => $classXii->getKey(),
+        ]);
+        $studentAlpha = User::factory()->withRole('siswa')->create(['name' => 'Siswa Alpha']);
+        $studentAlpha->siswaProfile()->create([
+            'nisn' => '0000000001',
+            'kelas_id' => $classX->getKey(),
+        ]);
+
+        $mapelZulu = MataPelajaran::query()->create([
+            'kode_mapel' => 'ZULU',
+            'nama_mapel' => 'Zulu Studies',
+        ]);
+        $mapelAlpha = MataPelajaran::query()->create([
+            'kode_mapel' => 'ALPHA',
+            'nama_mapel' => 'Algebra',
+        ]);
+
+        $this->actingAs($admin);
+
+        $teacherResponse = $this->get(route('admin.master-data', [
+            'tab' => 'guru',
+            'sort' => 'nip',
+            'direction' => 'desc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$teacherZulu->getKey(), $teacherAlpha->getKey()],
+            $teacherResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+
+        $studentResponse = $this->get(route('admin.master-data', [
+            'tab' => 'siswa',
+            'sort' => 'kelas',
+            'direction' => 'asc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$studentAlpha->getKey(), $studentZulu->getKey()],
+            $studentResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+
+        $classResponse = $this->get(route('admin.master-data', [
+            'tab' => 'kelas',
+            'sort' => 'tingkat',
+            'direction' => 'desc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$classXii->getKey(), $classX->getKey()],
+            $classResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+
+        $jurusanResponse = $this->get(route('admin.master-data', [
+            'tab' => 'jurusan',
+            'sort' => 'kode_jurusan',
+            'direction' => 'desc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$jurusanTjkt->getKey(), $jurusanRpl->getKey()],
+            $jurusanResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+
+        $subjectResponse = $this->get(route('admin.master-data', [
+            'tab' => 'mapel',
+            'sort' => 'nama_mapel',
+            'direction' => 'asc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$mapelAlpha->getKey(), $mapelZulu->getKey()],
+            $subjectResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+    }
+
+    public function test_master_data_sort_controls_keep_search_and_tab_parameters(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.master-data', [
+                'tab' => 'guru',
+                'search' => 'Guru',
+                'sort' => 'name',
+                'direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertSee('Urutkan')
+            ->assertSee('Nama Guru')
+            ->assertSee('search=Guru', false)
+            ->assertSee('sort=name&amp;direction=desc', false)
+            ->assertSee('sort=created_at&amp;direction=desc', false)
+            ->assertSee('Nama A-Z')
+            ->assertSee('Nama Z-A');
+    }
+
+    public function test_master_data_created_at_sort_supports_latest_and_oldest_ordering(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $olderSubject = MataPelajaran::query()->create([
+            'kode_mapel' => 'OLD',
+            'nama_mapel' => 'Older Subject',
+        ]);
+        $olderSubject->created_at = now()->subDays(2)->startOfDay();
+        $olderSubject->save();
+        $newerSubject = MataPelajaran::query()->create([
+            'kode_mapel' => 'NEW',
+            'nama_mapel' => 'Newer Subject',
+        ]);
+        $newerSubject->created_at = now()->startOfDay();
+        $newerSubject->save();
+
+        $this->actingAs($admin);
+
+        $latestResponse = $this->get(route('admin.master-data', [
+            'tab' => 'mapel',
+            'sort' => 'created_at',
+            'direction' => 'desc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$newerSubject->getKey(), $olderSubject->getKey()],
+            $latestResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+
+        $oldestResponse = $this->get(route('admin.master-data', [
+            'tab' => 'mapel',
+            'sort' => 'created_at',
+            'direction' => 'asc',
+        ]))->assertOk();
+        $this->assertSame(
+            [$olderSubject->getKey(), $newerSubject->getKey()],
+            $oldestResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+
+        $defaultDirectionResponse = $this->get(route('admin.master-data', [
+            'tab' => 'mapel',
+            'sort' => 'created_at',
+        ]))->assertOk();
+        $this->assertSame(
+            [$newerSubject->getKey(), $olderSubject->getKey()],
+            $defaultDirectionResponse->viewData('records')->getCollection()->modelKeys(),
+        );
+    }
+
+    public function test_master_data_rejects_sort_columns_outside_the_active_tab_whitelist(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->from(route('admin.master-data', ['tab' => 'guru']))
+            ->get(route('admin.master-data', [
+                'tab' => 'guru',
+                'sort' => 'name; DROP TABLE users',
+                'direction' => 'asc',
+            ]))
+            ->assertRedirect(route('admin.master-data', ['tab' => 'guru']))
+            ->assertSessionHasErrors('sort');
+
+        $this->assertDatabaseHas('users', ['id' => $admin->getKey()]);
+    }
+
     public function test_only_admins_can_open_the_master_data_page(): void
     {
         $this->get(route('admin.master-data'))

@@ -7,6 +7,7 @@ use App\Models\Jurusan;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\Role;
+use App\Models\SiswaProfile;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,14 +25,38 @@ class AdminMasterDataController extends Controller
 {
     private const TABS = ['guru', 'siswa', 'kelas', 'jurusan', 'mapel'];
 
+    private const SORT_OPTIONS = [
+        'guru' => ['name', 'nip', 'created_at'],
+        'siswa' => ['name', 'nisn', 'kelas', 'created_at'],
+        'kelas' => ['nama_kelas', 'tingkat', 'created_at'],
+        'jurusan' => ['nama_jurusan', 'kode_jurusan', 'created_at'],
+        'mapel' => ['kode_mapel', 'nama_mapel', 'created_at'],
+    ];
+
+    private const DEFAULT_SORT = [
+        'guru' => 'name',
+        'siswa' => 'name',
+        'kelas' => 'nama_kelas',
+        'jurusan' => 'nama_jurusan',
+        'mapel' => 'nama_mapel',
+    ];
+
     public function index(Request $request): View
     {
+        $requestedTab = $request->query('tab', 'guru');
+        $tabForSortValidation = is_string($requestedTab) && in_array($requestedTab, self::TABS, true)
+            ? $requestedTab
+            : 'guru';
         $filters = $request->validate([
             'tab' => ['nullable', 'string', Rule::in(self::TABS)],
             'search' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'string', Rule::in(self::SORT_OPTIONS[$tabForSortValidation])],
+            'direction' => ['nullable', 'string', Rule::in(['asc', 'desc'])],
         ]);
         $tab = $filters['tab'] ?? 'guru';
         $search = trim($filters['search'] ?? '');
+        $sort = $filters['sort'] ?? self::DEFAULT_SORT[$tab];
+        $direction = $filters['direction'] ?? ($sort === 'created_at' ? 'desc' : 'asc');
         $jurusanOptions = [];
         $waliKelasOptions = [];
 
@@ -72,7 +97,9 @@ class AdminMasterDataController extends Controller
                 'mapel' => 'Mata Pelajaran',
             ][$tab],
             'search' => $search,
-            'records' => $this->recordsFor($tab, $search),
+            'sort' => $sort,
+            'direction' => $direction,
+            'records' => $this->recordsFor($tab, $search, $sort, $direction),
             'formFields' => $this->formFieldsFor($tab, $jurusanOptions, $waliKelasOptions),
             'mataPelajarans' => $tab === 'guru'
                 ? MataPelajaran::query()->orderBy('nama_mapel')->get()
@@ -436,7 +463,7 @@ class AdminMasterDataController extends Controller
         };
     }
 
-    private function recordsFor(string $tab, string $search): LengthAwarePaginator
+    private function recordsFor(string $tab, string $search, string $sort, string $direction): LengthAwarePaginator
     {
         $query = match ($tab) {
             'guru' => User::query()
@@ -485,9 +512,46 @@ class AdminMasterDataController extends Controller
             });
         }
 
-        return $query->orderByDesc($query->getModel()->getQualifiedKeyName())
+        $this->applySorting($query, $tab, $sort, $direction);
+
+        return $query
             ->paginate(10)
             ->withQueryString();
+    }
+
+    private function applySorting(Builder $query, string $tab, string $sort, string $direction): void
+    {
+        $column = match ([$tab, $sort]) {
+            ['guru', 'name'] => 'users.name',
+            ['guru', 'nip'] => GuruProfile::query()
+                ->select('nip')
+                ->whereColumn('guru_profiles.user_id', 'users.id')
+                ->limit(1),
+            ['guru', 'created_at'], ['siswa', 'created_at'] => 'users.created_at',
+            ['siswa', 'name'] => 'users.name',
+            ['siswa', 'nisn'] => SiswaProfile::query()
+                ->select('nisn')
+                ->whereColumn('siswa_profiles.user_id', 'users.id')
+                ->limit(1),
+            ['siswa', 'kelas'] => SiswaProfile::query()
+                ->leftJoin('kelas', 'siswa_profiles.kelas_id', '=', 'kelas.id')
+                ->select('kelas.nama_kelas')
+                ->whereColumn('siswa_profiles.user_id', 'users.id')
+                ->limit(1),
+            ['kelas', 'nama_kelas'] => 'kelas.nama_kelas',
+            ['kelas', 'tingkat'] => 'kelas.tingkat',
+            ['kelas', 'created_at'] => 'kelas.created_at',
+            ['jurusan', 'nama_jurusan'] => 'jurusans.nama_jurusan',
+            ['jurusan', 'kode_jurusan'] => 'jurusans.kode_jurusan',
+            ['jurusan', 'created_at'] => 'jurusans.created_at',
+            ['mapel', 'kode_mapel'] => 'mata_pelajarans.kode_mapel',
+            ['mapel', 'nama_mapel'] => 'mata_pelajarans.nama_mapel',
+            ['mapel', 'created_at'] => 'mata_pelajarans.created_at',
+        };
+
+        $query
+            ->orderBy($column, $direction)
+            ->orderBy($query->getModel()->getQualifiedKeyName());
     }
 
     /**
