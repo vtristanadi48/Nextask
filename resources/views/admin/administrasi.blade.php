@@ -374,6 +374,23 @@
                 </footer>
             </form>
         </dialog>
+        <div hidden>
+            @error('siswa_profile_ids')
+                <span data-open-student-dialog-on-error></span>
+            @enderror
+            @error('siswa_profile_ids.*')
+                <span data-open-student-dialog-on-error></span>
+            @enderror
+            @error('mata_pelajaran_ids')
+                <span data-open-subject-dialog-on-error></span>
+            @enderror
+            @error('mata_pelajaran_ids.*')
+                <span data-open-subject-dialog-on-error></span>
+            @enderror
+            @error('guru_profile_ids.*')
+                <span data-open-subject-dialog-on-error></span>
+            @enderror
+        </div>
     @endif
 
     <script>
@@ -414,11 +431,11 @@
                 });
             });
 
-            if (@json($errors->has('siswa_profile_ids') || $errors->has('siswa_profile_ids.*'))) {
+            if (document.querySelector('[data-open-student-dialog-on-error]')) {
                 studentDialog?.showModal();
             }
 
-            if (@json($errors->has('mata_pelajaran_ids') || $errors->has('mata_pelajaran_ids.*') || $errors->has('guru_profile_ids.*'))) {
+            if (document.querySelector('[data-open-subject-dialog-on-error]')) {
                 subjectDialog?.showModal();
             }
         })();
