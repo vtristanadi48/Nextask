@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AdminAdministrasiController;
+use App\Http\Controllers\AdminAkademikController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\AuthController;
@@ -51,6 +52,18 @@ Route::middleware('auth')->group(function () {
         ->group(function () {
             Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
             Route::get('/administrasi', [AdminAdministrasiController::class, 'index'])->name('administrasi');
+            Route::get('/akademik', [AdminAkademikController::class, 'index'])->name('akademik');
+            Route::post('/akademik/tahun-akademik', [AdminAkademikController::class, 'store'])
+                ->name('akademik.store');
+            Route::post('/akademik/semester/{semester}/aktifkan', [AdminAkademikController::class, 'activateSemester'])
+                ->whereNumber('semester')
+                ->name('akademik.semester.activate');
+            Route::patch('/akademik/semester/{semester}/tanggal', [AdminAkademikController::class, 'updateSemesterDates'])
+                ->whereNumber('semester')
+                ->name('akademik.semester.dates');
+            Route::delete('/akademik/tahun-akademik/{tahunAkademik}', [AdminAkademikController::class, 'destroy'])
+                ->whereNumber('tahunAkademik')
+                ->name('akademik.destroy');
             Route::post('/administrasi/{kelas}/siswa', [AdminAdministrasiController::class, 'assignSiswa'])
                 ->name('administrasi.siswa.assign');
             Route::delete('/administrasi/{kelas}/siswa/{siswaProfile}', [AdminAdministrasiController::class, 'removeSiswa'])

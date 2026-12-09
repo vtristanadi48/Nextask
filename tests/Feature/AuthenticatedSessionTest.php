@@ -22,7 +22,7 @@ class AuthenticatedSessionTest extends TestCase
     public static function roleDashboardRoutes(): array
     {
         return [
-            'admin' => ['admin', 'admin.dashboard', ['Dashboard', 'Administrasi', 'Akademik', 'Kelas', 'Chat', 'Pusat Bantuan']],
+            'admin' => ['admin', 'admin.dashboard', ['Dashboard', 'Administrasi', 'Akademik', 'Master Data', 'Chat', 'Pusat Bantuan']],
             'guru' => ['guru', 'guru.dashboard', ['Dashboard', 'Tahun Ajaran', 'Konten Mengajar', 'Chat', 'Pusat Bantuan']],
             'siswa' => ['siswa', 'siswa.dashboard', ['Dashboard', 'Tahun Ajaran', 'Tugas', 'Chat', 'Pusat Bantuan']],
         ];

@@ -10,7 +10,7 @@
         'admin' => [
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
             ['label' => 'Administrasi', 'icon' => 'administration', 'route' => 'admin.administrasi'],
-            ['label' => 'Akademik', 'icon' => 'calendar', 'route' => null],
+            ['label' => 'Akademik', 'icon' => 'calendar', 'route' => 'admin.akademik'],
             ['label' => 'Master Data', 'icon' => 'classes', 'route' => 'admin.master-data'],
             ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => null],
