@@ -133,9 +133,9 @@
                             <div class="flex flex-wrap items-center gap-3">
                                 <h3 class="text-lg font-bold text-slate-900">Tahun Pelajaran {{ $tahunAkademik->nama_tahun }}</h3>
                                 @if ($tahunAkademik->is_active)
-                                    <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-800">Aktif</span>
+                                    <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Aktif</span>
                                 @else
-                                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">Nonaktif / Menunggu</span>
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-700 dark:text-slate-200">Nonaktif / Menunggu</span>
                                 @endif
                             </div>
                             <form method="POST" action="{{ route('admin.akademik.destroy', $tahunAkademik) }}" data-confirm="Yakin ingin menghapus tahun akademik {{ $tahunAkademik->nama_tahun }}?">
@@ -165,9 +165,9 @@
                                             <p class="text-xs text-slate-500">Tahun {{ $tahunAkademik->nama_tahun }}</p>
                                         </div>
                                         @if ($semester->is_active)
-                                            <span class="shrink-0 rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-bold text-blue-800">Aktif</span>
+                                            <span class="shrink-0 rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">Aktif</span>
                                         @else
-                                            <span class="shrink-0 rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600">Tidak Aktif</span>
+                                            <span class="shrink-0 rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">Tidak Aktif</span>
                                         @endif
                                     </header>
 

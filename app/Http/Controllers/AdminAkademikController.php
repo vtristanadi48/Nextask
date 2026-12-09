@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Semester;
 use App\Models\TahunAkademik;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +17,7 @@ class AdminAkademikController extends Controller
         $filters = $request->validate([
             'tab' => ['nullable', 'string', Rule::in(['tahun-akademik', 'jadwal-pelajaran'])],
         ]);
-        $this->activateNextSemesterIfCurrentPeriodEnded();
+        Semester::activateNextIfCurrentPeriodEnded();
 
         $tahunAkademiks = TahunAkademik::query()
             ->with('semesters')
@@ -98,7 +97,7 @@ class AdminAkademikController extends Controller
 
     public function activateSemester(Semester $semester): RedirectResponse
     {
-        $this->setActiveSemester($semester->getKey());
+        Semester::activate($semester->getKey());
 
         return redirect()
             ->route('admin.akademik', ['tab' => 'tahun-akademik'])
@@ -146,51 +145,5 @@ class AdminAkademikController extends Controller
         return redirect()
             ->route('admin.akademik', ['tab' => 'tahun-akademik'])
             ->with('status', 'Tahun akademik berhasil dihapus.');
-    }
-
-    private function activateNextSemesterIfCurrentPeriodEnded(): void
-    {
-        $today = Carbon::today();
-        $activeSemester = Semester::query()
-            ->where('is_active', true)
-            ->first();
-
-        if ($activeSemester === null || ! $activeSemester->tanggal_selesai->lt($today)) {
-            return;
-        }
-
-        $nextSemester = Semester::query()
-            ->whereDate('tanggal_mulai', '<=', $today)
-            ->whereDate('tanggal_selesai', '>=', $today)
-            ->whereDate('tanggal_mulai', '>', $activeSemester->tanggal_mulai)
-            ->orderBy('tanggal_mulai')
-            ->orderBy('id')
-            ->first();
-
-        if ($nextSemester !== null) {
-            $this->setActiveSemester($nextSemester->getKey());
-        }
-    }
-
-    private function setActiveSemester(int $semesterId): void
-    {
-        DB::transaction(function () use ($semesterId): void {
-            $selectedSemester = Semester::query()
-                ->lockForUpdate()
-                ->findOrFail($semesterId);
-            $tahunAkademik = TahunAkademik::query()
-                ->lockForUpdate()
-                ->findOrFail($selectedSemester->tahun_akademik_id);
-
-            TahunAkademik::query()->where('is_active', true)->update(['is_active' => false]);
-            Semester::query()->where('is_active', true)->update(['is_active' => false]);
-
-            TahunAkademik::query()
-                ->whereKey($tahunAkademik->getKey())
-                ->update(['is_active' => true]);
-            Semester::query()
-                ->whereKey($selectedSemester->getKey())
-                ->update(['is_active' => true]);
-        });
     }
 }

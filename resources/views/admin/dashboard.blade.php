@@ -70,14 +70,24 @@
                             <h2 class="text-base font-bold text-slate-900" id="academic-status-title">Status Akademik Aktif</h2>
                             <p class="text-xs text-slate-500">Periode akademik saat ini</p>
                         </div>
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                            <span class="size-1.5 rounded-full bg-emerald-500"></span>
-                            Aktif
+                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold {{ $activeTahunAkademik && $activeSemester ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">
+                            <span class="size-1.5 rounded-full {{ $activeTahunAkademik && $activeSemester ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                            {{ $activeTahunAkademik && $activeSemester ? 'Aktif' : 'Belum Aktif' }}
                         </span>
                     </div>
                     <div class="rounded-xl bg-blue-50/70 p-4">
-                        <p class="font-semibold text-blue-900">Tahun Ajaran 2026/2027</p>
-                        <p class="mt-1 text-sm text-blue-700">Semester Ganjil</p>
+                        @if ($activeTahunAkademik && $activeSemester)
+                            <p class="font-semibold text-blue-900">Tahun Ajaran {{ $activeTahunAkademik->nama_tahun }}</p>
+                            <p class="mt-1 text-sm text-blue-700">
+                                Semester {{ $activeSemester->nama === 'Ganjil' ? '1' : '2' }} ({{ $activeSemester->nama }})
+                            </p>
+                        @elseif ($activeTahunAkademik)
+                            <p class="font-semibold text-blue-900">Tahun Ajaran {{ $activeTahunAkademik->nama_tahun }}</p>
+                            <p class="mt-1 text-sm text-blue-700">Belum ada semester aktif.</p>
+                        @else
+                            <p class="font-semibold text-blue-900">Belum ada tahun ajaran aktif.</p>
+                            <p class="mt-1 text-sm text-blue-700">Status akademik akan ditampilkan setelah diatur.</p>
+                        @endif
                     </div>
                 </section>
             </div>

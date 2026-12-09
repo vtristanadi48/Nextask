@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'tahun_akademik_id',
@@ -17,6 +18,52 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Semester extends Model
 {
+    public static function activateNextIfCurrentPeriodEnded(): void
+    {
+        $today = Carbon::today();
+        $activeSemester = self::query()
+            ->where('is_active', true)
+            ->first();
+
+        if ($activeSemester === null || ! $activeSemester->tanggal_selesai->lt($today)) {
+            return;
+        }
+
+        $nextSemester = self::query()
+            ->whereDate('tanggal_mulai', '<=', $today)
+            ->whereDate('tanggal_selesai', '>=', $today)
+            ->whereDate('tanggal_mulai', '>', $activeSemester->tanggal_mulai)
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->first();
+
+        if ($nextSemester !== null) {
+            self::activate($nextSemester->getKey());
+        }
+    }
+
+    public static function activate(int $semesterId): void
+    {
+        DB::transaction(function () use ($semesterId): void {
+            $selectedSemester = self::query()
+                ->lockForUpdate()
+                ->findOrFail($semesterId);
+            $tahunAkademik = $selectedSemester->tahunAkademik()
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            TahunAkademik::query()->where('is_active', true)->update(['is_active' => false]);
+            self::query()->where('is_active', true)->update(['is_active' => false]);
+
+            TahunAkademik::query()
+                ->whereKey($tahunAkademik->getKey())
+                ->update(['is_active' => true]);
+            self::query()
+                ->whereKey($selectedSemester->getKey())
+                ->update(['is_active' => true]);
+        });
+    }
+
     protected function casts(): array
     {
         return [

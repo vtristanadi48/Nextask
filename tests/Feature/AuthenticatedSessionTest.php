@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Jurusan;
 use App\Models\Role;
+use App\Models\TahunAkademik;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleUserSeeder;
@@ -80,6 +81,8 @@ class AuthenticatedSessionTest extends TestCase
 
     public function test_admin_dashboard_shows_user_counts_recent_accounts_and_safe_class_count(): void
     {
+        $this->travelTo('2026-12-09 09:00:00');
+
         $admin = User::factory()->withRole('admin')->create([
             'name' => 'Dashboard Admin',
             'created_at' => now()->subMinutes(30),
@@ -109,6 +112,16 @@ class AuthenticatedSessionTest extends TestCase
             'email' => 'student.oldest@example.test',
             'created_at' => now()->subDays(3),
         ]);
+        $tahunAkademik = TahunAkademik::query()->create([
+            'nama_tahun' => '2026/2027',
+            'is_active' => true,
+        ]);
+        $tahunAkademik->semesters()->create([
+            'nama' => 'Ganjil',
+            'tanggal_mulai' => '2026-07-16',
+            'tanggal_selesai' => '2026-12-18',
+            'is_active' => true,
+        ]);
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard'));
 
@@ -126,6 +139,80 @@ class AuthenticatedSessionTest extends TestCase
             ->assertSee('Tahun Ajaran 2026/2027')
             ->assertSee('Semester Ganjil')
             ->assertDontSee('student.oldest@example.test');
+    }
+
+    public function test_admin_dashboard_reflects_the_semester_activated_in_academic_management(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+        $tahunAkademik = TahunAkademik::query()->create([
+            'nama_tahun' => '2026/2027',
+            'is_active' => true,
+        ]);
+        $tahunAkademik->semesters()->create([
+            'nama' => 'Ganjil',
+            'tanggal_mulai' => '2026-07-16',
+            'tanggal_selesai' => '2026-12-18',
+            'is_active' => true,
+        ]);
+        $semesterGenap = $tahunAkademik->semesters()->create([
+            'nama' => 'Genap',
+            'tanggal_mulai' => '2026-12-19',
+            'tanggal_selesai' => '2027-07-15',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.akademik.semester.activate', $semesterGenap))
+            ->assertRedirect(route('admin.akademik', ['tab' => 'tahun-akademik']));
+
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Tahun Ajaran 2026/2027')
+            ->assertSee('Semester 2 (Genap)');
+    }
+
+    public function test_admin_dashboard_shows_an_empty_state_when_no_academic_period_is_active(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Belum Aktif')
+            ->assertSee('Belum ada tahun ajaran aktif.')
+            ->assertDontSee('Tahun Ajaran 2026/2027');
+    }
+
+    public function test_admin_dashboard_activates_the_next_semester_after_the_current_period_ends(): void
+    {
+        $this->travelTo('2026-12-09 09:00:00');
+        $admin = User::factory()->withRole('admin')->create();
+        $tahunAkademik = TahunAkademik::query()->create([
+            'nama_tahun' => '2026/2027',
+            'is_active' => true,
+        ]);
+        $semesterGanjil = $tahunAkademik->semesters()->create([
+            'nama' => 'Ganjil',
+            'tanggal_mulai' => '2026-07-16',
+            'tanggal_selesai' => '2026-12-08',
+            'is_active' => true,
+        ]);
+        $semesterGenap = $tahunAkademik->semesters()->create([
+            'nama' => 'Genap',
+            'tanggal_mulai' => '2026-12-09',
+            'tanggal_selesai' => '2027-07-15',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Tahun Ajaran 2026/2027')
+            ->assertSee('Semester 2 (Genap)');
+
+        $this->assertFalse($semesterGanjil->fresh()->is_active);
+        $this->assertTrue($semesterGenap->fresh()->is_active);
+        $this->assertTrue($tahunAkademik->fresh()->is_active);
     }
 
     public function test_admin_dashboard_does_not_render_quick_actions(): void
