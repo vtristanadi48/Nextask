@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminAdministrasiController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ForgotPasswordController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'))->name('home');
@@ -15,6 +16,22 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1')
         ->name('login.post');
+
+    Route::get('/lupa-password', [ForgotPasswordController::class, 'showRequestForm'])
+        ->name('password.request');
+    Route::post('/lupa-password/kirim-otp', [ForgotPasswordController::class, 'sendOtp'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+    Route::get('/lupa-password/verifikasi-otp', [ForgotPasswordController::class, 'showOtpForm'])
+        ->name('password.otp');
+    Route::post('/lupa-password/verifikasi-otp', [ForgotPasswordController::class, 'verifyOtp'])
+        ->middleware('throttle:6,1')
+        ->name('password.otp.verify');
+    Route::get('/lupa-password/reset', [ForgotPasswordController::class, 'showResetForm'])
+        ->name('password.reset');
+    Route::post('/lupa-password/reset', [ForgotPasswordController::class, 'updatePassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {

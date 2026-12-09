@@ -44,6 +44,10 @@
                         Masukkan email dan kata sandi untuk mengakses akun Nextask Anda.
                     </p>
 
+                    @if (session('status'))
+                        <p class="login-success" role="status">{{ session('status') }}</p>
+                    @endif
+
                     <form class="login-form" method="POST" action="{{ route('login.post') }}">
                         @csrf
 
@@ -93,6 +97,10 @@
                                 <span class="login-error" role="alert">{{ $message }}</span>
                             @enderror
                         </label>
+
+                        <div class="login-forgot-link">
+                            <a href="{{ route('password.request') }}">Lupa Password?</a>
+                        </div>
 
                         <label class="login-remember">
                             <input type="checkbox" name="remember" value="1" @checked(old('remember'))>

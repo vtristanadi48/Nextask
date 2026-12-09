@@ -320,6 +320,76 @@
     font-weight: 500;
 }
 
+.login-success {
+    margin: 18px 0 0;
+    padding: 12px 14px;
+    border: 1px solid #a7e6c6;
+    border-radius: 8px;
+    background: #ecfdf3;
+    color: #087443;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.login-forgot-link {
+    display: flex;
+    justify-content: flex-end;
+    font-size: 13px;
+}
+
+.login-forgot-link a {
+    color: #1857a4;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.login-forgot-link a:hover {
+    text-decoration: underline;
+}
+
+.login-step-indicator {
+    margin: 0 0 12px;
+    color: #1857a4;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.login-form-note {
+    margin: 16px 0 0;
+    color: #758196;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.login-inline-link {
+    color: #1857a4;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.login-inline-link:hover {
+    text-decoration: underline;
+}
+
+.login-secondary-action {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid #d8e0ea;
+    border-radius: 8px;
+    background: #fff;
+    color: #1857a4;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.login-secondary-action:hover {
+    background: #f2f7ff;
+}
+
 @media (max-width: 760px) {
     .login-page {
         padding: 20px;
