@@ -63,15 +63,6 @@
                 <span class="dashboard-navbar-role">{{ $roleLabel }}</span>
             </div>
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button class="dashboard-navbar-logout" type="submit">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H10m4-3 4-4-4-4m4 4H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <span>Keluar</span>
-                </button>
-            </form>
         </div>
     </div>
 </header>

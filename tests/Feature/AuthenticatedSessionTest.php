@@ -57,16 +57,25 @@ class AuthenticatedSessionTest extends TestCase
             ->assertSee('aria-label="Notifikasi sistem"', false)
             ->assertSee('aria-label="Pengaturan"', false);
 
-        $this->assertSame(
-            2,
-            substr_count((string) $dashboard->getContent(), 'action="'.route('logout').'"'),
-        );
-
         $dashboard
             ->assertSeeInOrder($menuItems)
             ->assertSee('href="#"', false)
             ->assertSee('data-feature-notice="Fitur ini sedang dalam tahap pengembangan"', false)
             ->assertSee('data-feature-toast', false);
+    }
+
+    public function test_dashboard_displays_logout_only_in_the_sidebar(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $dashboard = $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk();
+
+        $this->assertSame(
+            1,
+            substr_count((string) $dashboard->getContent(), 'action="'.route('logout').'"'),
+        );
     }
 
     public function test_admin_dashboard_shows_user_counts_recent_accounts_and_safe_class_count(): void
