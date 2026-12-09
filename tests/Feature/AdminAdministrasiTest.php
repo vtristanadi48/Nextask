@@ -22,9 +22,16 @@ class AdminAdministrasiTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_only_admins_can_open_administrasi(): void
+    public function test_only_admins_can_open_administrasi_and_class_details(): void
     {
         $this->get(route('admin.administrasi'))
+            ->assertRedirect(route('login'));
+
+        $kelas = Kelas::query()->create([
+            'nama_kelas' => 'X RPL 1',
+            'tingkat' => 'X',
+        ]);
+        $this->get(route('admin.administrasi.kelas.show', $kelas))
             ->assertRedirect(route('login'));
 
         $student = User::factory()->withRole('siswa')->create();
@@ -32,9 +39,12 @@ class AdminAdministrasiTest extends TestCase
         $this->actingAs($student)
             ->get(route('admin.administrasi'))
             ->assertForbidden();
+
+        $this->get(route('admin.administrasi.kelas.show', $kelas))
+            ->assertForbidden();
     }
 
-    public function test_admin_sees_class_filters_and_active_class_details_with_safe_empty_relations(): void
+    public function test_admin_can_open_class_details_with_safe_empty_relations(): void
     {
         $admin = User::factory()->withRole('admin')->create();
         $jurusan = $this->createJurusan();
@@ -67,27 +77,24 @@ class AdminAdministrasiTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.administrasi', ['kelas_id' => $kelas->getKey(), 'search' => 'X']))
+            ->get(route('admin.administrasi.kelas.show', $kelas))
             ->assertOk()
-            ->assertSee('Administrasi Kelas')
+            ->assertSee('Detail Kelas')
+            ->assertSee('Kembali ke Daftar Kelas')
             ->assertSee('X RPL 1')
             ->assertSee('Rekayasa Perangkat Lunak')
             ->assertSee('Guru PAI')
             ->assertSee('Pendidikan Agama Islam')
             ->assertSee('Siswa Aktif')
             ->assertSee('Siswa Belum Ditempatkan')
-            ->assertSee('Jurusan belum diatur')
-            ->assertSee('name="search"', false)
-            ->assertSee('name="tingkat"', false)
-            ->assertSee('name="jurusan_id"', false)
-            ->assertSee('href="'.str_replace('&', '&amp;', route('admin.administrasi', [
-                'search' => 'X',
-                'kelas_id' => $kelas->getKey(),
-            ])).'"', false)
+            ->assertSee('Informasi Pengajaran')
+            ->assertDontSee('<dt class="text-sm font-semibold text-slate-600">Wali Kelas</dt>', false)
+            ->assertSee('Pengajaran')
+            ->assertDontSee('name="search"', false)
             ->assertSee('class="dashboard-sidebar-link is-active"', false);
     }
 
-    public function test_admin_can_filter_classes_by_jurusan_and_the_active_class_matches_the_filter(): void
+    public function test_admin_can_filter_classes_by_jurusan(): void
     {
         $admin = User::factory()->withRole('admin')->create();
         $jurusan = $this->createJurusan();
@@ -111,13 +118,22 @@ class AdminAdministrasiTest extends TestCase
             ->assertOk()
             ->assertSee('X RPL 1')
             ->assertDontSee('X TKJ 1')
-            ->assertSee('id="active-class-title">X RPL 1</h2>', false)
             ->assertSee('name="jurusan_id"', false)
             ->assertSee('value="'.$jurusan->getKey().'" selected', false)
-            ->assertSee('href="'.str_replace('&', '&amp;', route('admin.administrasi', [
+            ->assertSee('href="'.str_replace('&', '&amp;', route('admin.administrasi.kelas.show', [
+                'kelas' => $kelas,
                 'jurusan_id' => $jurusan->getKey(),
-                'kelas_id' => $kelas->getKey(),
-            ])).'"', false);
+            ])).'"', false)
+            ->assertDontSee('Siswa di Kelas');
+    }
+
+    public function test_unknown_class_detail_returns_not_found(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.administrasi.kelas.show', 999))
+            ->assertNotFound();
     }
 
     public function test_admin_cannot_filter_classes_by_an_unknown_jurusan(): void
@@ -162,7 +178,7 @@ class AdminAdministrasiTest extends TestCase
         }
 
         $this->actingAs($admin)
-            ->get(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]))
+            ->get(route('admin.administrasi.kelas.show', $kelas))
             ->assertOk()
             ->assertSee('Menampilkan 1–10 dari 12')
             ->assertSee('Siswa 10')
@@ -172,11 +188,11 @@ class AdminAdministrasiTest extends TestCase
             ->assertDontSee('data-assigned-subject="Mata Pelajaran 11"', false)
             ->assertSee('siswa_page=2', false)
             ->assertSee('mapel_page=2', false)
-            ->assertSee('Wali Kelas')
+            ->assertSee('Wali kelas:')
             ->assertSee('Guru Wali');
 
-        $this->get(route('admin.administrasi', [
-            'kelas_id' => $kelas->getKey(),
+        $this->get(route('admin.administrasi.kelas.show', [
+            'kelas' => $kelas,
             'siswa_page' => 2,
             'mapel_page' => 2,
         ]))
@@ -199,13 +215,12 @@ class AdminAdministrasiTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]))
+            ->get(route('admin.administrasi.kelas.show', $kelas))
             ->assertOk()
             ->assertSee('X RPL 1')
             ->assertSee('Rekayasa Perangkat Lunak')
-            ->assertSee('Jurusan kelas dikelola melalui Master Data.')
-            ->assertDontSee('Simpan Jurusan')
-            ->assertSee(route('admin.master-data', ['tab' => 'kelas']));
+            ->assertSee('Lihat dan kelola siswa, wali kelas, serta mata pelajaran')
+            ->assertDontSee('Simpan Jurusan');
 
         $this->patch('/admin/administrasi/'.$kelas->getKey().'/jurusan', [
             'jurusan_id' => '',
@@ -236,7 +251,7 @@ class AdminAdministrasiTest extends TestCase
             ->post(route('admin.administrasi.siswa.assign', $kelas), [
                 'siswa_profile_ids' => [$firstProfile->getKey(), $secondProfile->getKey()],
             ])
-            ->assertRedirect(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]));
+            ->assertRedirect(route('admin.administrasi.kelas.show', $kelas));
 
         $this->assertDatabaseHas('siswa_profiles', [
             'id' => $firstProfile->getKey(),
@@ -248,7 +263,7 @@ class AdminAdministrasiTest extends TestCase
         ]);
 
         $this->delete(route('admin.administrasi.siswa.remove', [$kelas, $firstProfile]))
-            ->assertRedirect(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]));
+            ->assertRedirect(route('admin.administrasi.kelas.show', $kelas));
 
         $this->assertDatabaseHas('siswa_profiles', [
             'id' => $firstProfile->getKey(),
@@ -275,11 +290,11 @@ class AdminAdministrasiTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->from(route('admin.administrasi', ['kelas_id' => $secondClass->getKey()]))
+            ->from(route('admin.administrasi.kelas.show', $secondClass))
             ->post(route('admin.administrasi.siswa.assign', $secondClass), [
                 'siswa_profile_ids' => [$profile->getKey()],
             ])
-            ->assertRedirect(route('admin.administrasi', ['kelas_id' => $secondClass->getKey()]))
+            ->assertRedirect(route('admin.administrasi.kelas.show', $secondClass))
             ->assertSessionHasErrors('siswa_profile_ids');
 
         $this->assertDatabaseHas('siswa_profiles', [
@@ -324,7 +339,7 @@ class AdminAdministrasiTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]))
+            ->get(route('admin.administrasi.kelas.show', $kelas))
             ->assertOk()
             ->assertSee('Belum ada pengaturan mapel untuk guru; daftar guru umum ditampilkan.')
             ->assertSee('Guru PAI Satu')
@@ -342,7 +357,7 @@ class AdminAdministrasiTest extends TestCase
                 $pai->getKey() => $secondTeacher->getKey(),
                 $math->getKey() => $firstTeacher->getKey(),
             ],
-        ])->assertRedirect(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]));
+        ])->assertRedirect(route('admin.administrasi.kelas.show', $kelas));
 
         $this->assertDatabaseHas('guru_kelas_mapels', [
             'kelas_id' => $kelas->getKey(),
@@ -355,14 +370,14 @@ class AdminAdministrasiTest extends TestCase
             'mata_pelajaran_id' => $math->getKey(),
         ]);
 
-        $this->from(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]))
+        $this->from(route('admin.administrasi.kelas.show', $kelas))
             ->post(route('admin.administrasi.mapel.sync', $kelas), [
                 'mata_pelajaran_ids' => [$pai->getKey()],
                 'guru_profile_ids' => [
                     $pai->getKey() => $unqualifiedTeacher->getKey(),
                 ],
             ])
-            ->assertRedirect(route('admin.administrasi', ['kelas_id' => $kelas->getKey()]))
+            ->assertRedirect(route('admin.administrasi.kelas.show', $kelas))
             ->assertSessionHasErrors('guru_profile_ids.'.$pai->getKey());
 
         $this->assertDatabaseHas('guru_kelas_mapels', [

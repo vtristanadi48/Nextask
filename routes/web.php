@@ -51,6 +51,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin')
         ->group(function () {
             Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
+            Route::get('/administrasi/kelas/{kelas}', [AdminAdministrasiController::class, 'showClass'])
+                ->whereNumber('kelas')
+                ->name('administrasi.kelas.show');
             Route::get('/administrasi', [AdminAdministrasiController::class, 'index'])->name('administrasi');
             Route::get('/akademik', [AdminAkademikController::class, 'index'])->name('akademik');
             Route::post('/akademik/tahun-akademik', [AdminAkademikController::class, 'store'])

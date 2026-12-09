@@ -1,6 +1,6 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Administrasi - Nextask')
+@section('title', $isClassDetail ? 'Detail Kelas - Nextask' : 'Administrasi - Nextask')
 
 @section('content')
     @php
@@ -16,15 +16,26 @@
             <p class="text-sm font-semibold uppercase tracking-[0.16em] text-blue-700">Administrasi</p>
             <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div class="flex max-w-3xl flex-col gap-2">
-                    <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Administrasi Kelas</h1>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{{ $isClassDetail ? 'Detail Kelas' : 'Administrasi Kelas' }}</h1>
                     <p class="text-sm leading-relaxed text-slate-600 sm:text-base">
-                        Atur penempatan siswa serta mata pelajaran dan guru pengajar pada setiap kelas. Jurusan kelas dikelola melalui Master Data.
+                        @if ($isClassDetail)
+                            Lihat dan kelola siswa, wali kelas, serta mata pelajaran untuk kelas {{ $activeKelas->nama_kelas }}.
+                        @else
+                            Atur penempatan siswa serta mata pelajaran dan guru pengajar pada setiap kelas. Jurusan kelas dikelola melalui Master Data.
+                        @endif
                     </p>
                 </div>
-                <a class="inline-flex w-fit items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                    href="{{ route('admin.master-data', ['tab' => 'kelas']) }}">
-                    Buka Master Data
-                </a>
+                @if ($isClassDetail)
+                    <a class="inline-flex w-fit items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        href="{{ route('admin.administrasi', $backToListQuery) }}">
+                        Kembali ke Daftar Kelas
+                    </a>
+                @else
+                    <a class="inline-flex w-fit items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        href="{{ route('admin.master-data', ['tab' => 'kelas']) }}">
+                        Buka Master Data
+                    </a>
+                @endif
             </div>
         </header>
 
@@ -45,10 +56,11 @@
             </div>
         @endif
 
-        <section class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="class-filter-title">
+        @unless ($isClassDetail)
+            <section class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="class-filter-title">
             <div class="flex flex-col gap-1">
                 <h2 class="text-base font-bold text-slate-900" id="class-filter-title">Cari dan pilih kelas</h2>
-                <p class="text-sm text-slate-500">Pilih kelas aktif melalui kartu atau daftar kelas.</p>
+                <p class="text-sm text-slate-500">Pilih kartu kelas untuk membuka halaman detailnya.</p>
             </div>
             <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1fr)_12rem_minmax(14rem,1fr)_auto]" method="GET" action="{{ route('admin.administrasi') }}">
                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
@@ -85,13 +97,13 @@
                     Tampilkan
                 </button>
             </form>
-        </section>
+            </section>
 
-        <section class="flex flex-col gap-4" aria-labelledby="class-list-title">
+            <section class="flex flex-col gap-4" aria-labelledby="class-list-title">
             <div class="flex items-end justify-between gap-3">
                 <div class="flex flex-col gap-1">
                     <h2 class="text-lg font-bold text-slate-900" id="class-list-title">Daftar Kelas</h2>
-                    <p class="text-sm text-slate-500">Pilih kartu untuk membuka pengaturan kelas.</p>
+                    <p class="text-sm text-slate-500">Pilih kartu untuk melihat detail kelas.</p>
                 </div>
                 <span class="text-sm text-slate-500">{{ $kelasCards->count() }} kelas</span>
             </div>
@@ -105,28 +117,17 @@
             @else
                 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     @foreach ($kelasCards as $kelasCard)
-                        @php
-                            $cardQuery = array_filter([
-                                'search' => $search,
-                                'tingkat' => $tingkat,
-                                'jurusan_id' => $jurusanId,
-                                'kelas_id' => $kelasCard->getKey(),
-                            ], fn ($value): bool => $value !== '');
-                            $cardIsActive = $activeKelas?->is($kelasCard) ?? false;
-                        @endphp
                         <a
-                            class="flex flex-col gap-4 rounded-2xl border-2 {{ $cardIsActive ? 'border-blue-600 bg-blue-50/40 shadow-md shadow-blue-100' : 'border-slate-200 bg-white shadow-sm hover:border-blue-200 hover:bg-blue-50/20' }} p-5 transition"
-                            href="{{ route('admin.administrasi', $cardQuery) }}"
-                            @if ($cardIsActive) aria-current="true" @endif
+                            class="flex flex-col gap-4 rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                            href="{{ route('admin.administrasi.kelas.show', ['kelas' => $kelasCard] + array_filter(['search' => $search, 'tingkat' => $tingkat, 'jurusan_id' => $jurusanId], fn ($value): bool => $value !== '')) }}"
+                            aria-label="Lihat detail kelas {{ $kelasCard->nama_kelas }}"
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex flex-col gap-1">
                                     <span class="text-lg font-bold text-slate-900">{{ $kelasCard->nama_kelas }}</span>
                                     <span class="w-fit rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">Tingkat {{ $kelasCard->tingkat }}</span>
                                 </div>
-                                @if ($cardIsActive)
-                                    <span class="rounded-full bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white">Aktif</span>
-                                @endif
+                                <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">Lihat Detail</span>
                             </div>
                             <dl class="grid gap-2 text-sm">
                                 <div class="flex justify-between gap-3">
@@ -146,16 +147,20 @@
                     @endforeach
                 </div>
             @endif
-        </section>
+            </section>
+        @endunless
 
         @if ($activeKelas)
             <div class="flex flex-col gap-5">
                 <section class="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="active-class-title">
                     <div class="flex flex-col gap-1">
-                        <p class="text-sm font-semibold uppercase tracking-[0.14em] text-blue-700">Kelas Aktif</p>
+                        <p class="text-sm font-semibold uppercase tracking-[0.14em] text-blue-700">Detail Kelas</p>
                         <h2 class="text-xl font-bold text-slate-900" id="active-class-title">{{ $activeKelas->nama_kelas }}</h2>
                         <p class="text-sm text-slate-500">
-                            Tingkat {{ $activeKelas->tingkat }} · Jurusan: {{ $activeKelas->jurusan?->nama_jurusan ?? 'Belum diatur' }} · Wali kelas: {{ $activeKelas->waliKelas?->user?->name ?? 'Belum diatur' }}
+                            Tingkat {{ $activeKelas->tingkat }} · Jurusan: {{ $activeKelas->jurusan?->nama_jurusan ?? 'Belum diatur' }} · Wali kelas:
+                            <span class="inline-flex rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-200">
+                                {{ $activeKelas->waliKelas?->user?->name ?? 'Belum diatur' }}
+                            </span>
                         </p>
                     </div>
                 </section>
@@ -214,7 +219,7 @@
                 <section class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="class-subjects-title">
                     <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex flex-col gap-1">
-                            <h3 class="font-bold text-slate-900" id="class-subjects-title">Informasi Wali Kelas & Pengajaran</h3>
+                            <h3 class="font-bold text-slate-900" id="class-subjects-title">Informasi Pengajaran</h3>
                             <p class="text-sm text-slate-500">{{ $teacherAssignments->total() }} mata pelajaran dan guru ditampilkan</p>
                         </div>
                         <button
@@ -226,11 +231,6 @@
                             <span aria-hidden="true">+</span> Atur Mata Pelajaran & Guru
                         </button>
                     </header>
-
-                    <dl class="grid gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
-                        <dt class="text-sm font-semibold text-slate-600">Wali Kelas</dt>
-                        <dd class="font-semibold text-blue-900">{{ $activeKelas->waliKelas?->user?->name ?? 'Belum diatur' }}</dd>
-                    </dl>
 
                     @if ($teacherAssignments->isEmpty())
                         <p class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Belum ada mata pelajaran dan guru yang ditugaskan.</p>

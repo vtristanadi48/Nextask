@@ -40,9 +40,9 @@
         @foreach ($menuItems as $item)
             @if ($item['route'] !== null)
                 <a
-                    class="dashboard-sidebar-link {{ request()->routeIs($item['route']) ? 'is-active' : '' }}"
+                    class="dashboard-sidebar-link {{ request()->routeIs($item['route'], $item['route'].'.*') ? 'is-active' : '' }}"
                     href="{{ route($item['route']) }}"
-                    @if (request()->routeIs($item['route'])) aria-current="page" @endif
+                    @if (request()->routeIs($item['route'], $item['route'].'.*')) aria-current="page" @endif
                 >
             @else
                 <a
