@@ -1305,7 +1305,10 @@
                         columnOrder.forEach((originalSession, index) => {
                             const itemId = sessions[originalSession];
 
-                            if (itemId !== null && itemId !== '' && isSessionAvailable(day, originalSession)) {
+                            if (itemId !== null
+                                && itemId !== ''
+                                && itemsById.has(String(itemId))
+                                && isSessionAvailable(day, originalSession)) {
                                 entries[day] ??= {};
                                 entries[day][String(index + 1)] = String(itemId);
                             }
