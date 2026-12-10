@@ -181,14 +181,15 @@
                         </aside>
 
                         <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="schedule-grid-heading">
-                            <header class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+                            <header class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <h3 class="font-bold text-slate-900 dark:text-slate-100" id="schedule-grid-heading">Jadwal Mingguan</h3>
-                                    <p class="mt-1 text-xs text-slate-500">Klik header kolom untuk mengubah durasi. Seret header untuk memindahkan kolom beserta isinya.</p>
                                 </div>
-                                <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit" form="schedule-grid-form">Simpan Jadwal</button>
+                                <div class="flex shrink-0 gap-2">
+                                    <button class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50" type="button" data-reset-schedule>Reset Jadwal</button>
+                                    <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit" form="schedule-grid-form">Simpan Jadwal</button>
+                                </div>
                             </header>
-                            <p class="px-5 pt-3 text-sm text-blue-700 dark:text-blue-300" role="status" aria-live="polite" data-schedule-feedback></p>
                             <form id="schedule-grid-form" method="POST" action="{{ route('admin.akademik.jadwal.store') }}" data-schedule-form>
                                 @csrf
                                 @method('PUT')
@@ -625,6 +626,8 @@
                 const scheduleStart = {{ Js::from(substr($scheduleSettings->jam_mulai, 0, 5)) }};
                 const defaultDuration = {{ Js::from((int) $scheduleSettings->durasi_menit) }};
                 const durationOverrides = Object.assign({}, {{ Js::from($scheduleSettings->durasi_per_sesi ?? []) }});
+                const initialState = JSON.parse(JSON.stringify(state));
+                const initialDurationOverrides = JSON.parse(JSON.stringify(durationOverrides));
                 const feedback = document.querySelector('[data-schedule-feedback]');
                 const colors = [
                     'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
@@ -663,6 +666,7 @@
 
                 let columnOrder = [...grid.querySelectorAll('[data-session-header]')]
                     .map((header) => header.dataset.session);
+                const initialColumnOrder = [...columnOrder];
 
                 const getItemId = (day, session) => state[day]?.[session] ?? null;
 
@@ -778,6 +782,46 @@
                         feedback.textContent = message;
                     }
                 };
+
+                document.querySelector('[data-reset-schedule]')?.addEventListener('click', () => {
+                    if (!window.confirm('Reset semua perubahan jadwal yang belum disimpan?')) {
+                        return;
+                    }
+
+                    Object.keys(state).forEach((day) => delete state[day]);
+                    Object.assign(state, JSON.parse(JSON.stringify(initialState)));
+
+                    Object.keys(durationOverrides).forEach((session) => delete durationOverrides[session]);
+                    Object.assign(durationOverrides, JSON.parse(JSON.stringify(initialDurationOverrides)));
+
+                    columnOrder = [...initialColumnOrder];
+
+                    const headerRow = grid.tHead?.rows[0];
+                    const headerBySession = new Map(
+                        [...grid.querySelectorAll('[data-session-header]')]
+                            .map((header) => [header.dataset.session, header]),
+                    );
+
+                    if (headerRow) {
+                        const fragment = document.createDocumentFragment();
+                        columnOrder.forEach((session) => fragment.append(headerBySession.get(session)));
+                        headerRow.append(fragment);
+                    }
+
+                    grid.querySelectorAll('tbody tr').forEach((row) => {
+                        const cellsBySession = new Map(
+                            [...row.querySelectorAll('[data-schedule-column]')]
+                                .map((column) => [column.dataset.session, column]),
+                        );
+                        const fragment = document.createDocumentFragment();
+                        columnOrder.forEach((session) => fragment.append(cellsBySession.get(session)));
+                        row.append(fragment);
+                    });
+
+                    renderSchedule();
+                    renderColumnTimes();
+                    showScheduleFeedback('Perubahan jadwal berhasil direset.');
+                });
 
                 const moveColumn = (sourceSession, targetSession, insertAfter) => {
                     if (sourceSession === targetSession) {
@@ -1049,7 +1093,6 @@
                         if (cell) {
                             setItemId(cell.dataset.day, cell.dataset.session, null);
                             renderSchedule();
-                            showScheduleFeedback(`Slot ${cell.dataset.day}, jam ke-${cell.dataset.session} dikosongkan.`);
                         }
 
                         return;
