@@ -199,7 +199,7 @@
                                     <table class="w-full min-w-[900px] border-separate border-spacing-1 text-left text-xs" data-schedule-grid>
                                         <thead>
                                             <tr>
-                                                <th class="sticky left-0 z-10 rounded-lg bg-slate-100 px-3 py-3 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>Hari</th>
+                                                <th class="rounded-lg bg-slate-100 px-3 py-3 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>Hari</th>
                                                 @foreach ($scheduleTimeRanges as $sesi => $range)
                                                     <th class="min-w-24 rounded-lg bg-blue-50 p-0 text-center text-blue-800 transition dark:bg-blue-950 dark:text-blue-200" draggable="true" data-session-header data-session="{{ $sesi }}" title="Klik untuk mengubah durasi. Seret untuk memindahkan kolom.">
                                                         <button class="flex w-full cursor-grab flex-col items-center gap-1 px-2 py-3 active:cursor-grabbing" type="button" data-edit-session-duration aria-label="Ubah durasi kolom jam ke-{{ $sesi }}">
@@ -213,7 +213,7 @@
                                         <tbody>
                                             @foreach ($scheduleSettings->hari_aktif as $hari)
                                                 <tr>
-                                                    <th class="sticky left-0 z-10 rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>{{ $hari }}</th>
+                                                    <th class="rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>{{ $hari }}</th>
                                                     @foreach ($scheduleTimeRanges as $sesi => $range)
                                                         @php
                                                             $slot = $scheduleGrid[$hari][$sesi] ?? null;
