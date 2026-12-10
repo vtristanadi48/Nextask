@@ -152,7 +152,10 @@
                         <aside class="flex max-h-[calc(100vh-2rem)] min-h-0 flex-col gap-3 self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 xl:sticky xl:top-4" aria-labelledby="schedule-palette-heading">
                             <div class="shrink-0">
                                 <h3 class="font-bold text-slate-900 dark:text-slate-100" id="schedule-palette-heading">Palet Jadwal</h3>
-                                <p class="mt-1 text-xs leading-relaxed text-slate-500">Klik kartu untuk mengisi slot kosong berikutnya. Seret kartu ke slot tertentu. Daftar ini bisa digulir.</p>
+                                <div class="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Kategori palet jadwal">
+                                    <button class="rounded-lg border border-blue-600 bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition" type="button" data-palette-category="mapel" aria-pressed="true">Mata Pelajaran</button>
+                                    <button class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50" type="button" data-palette-category="activity" aria-pressed="false">Kegiatan Lain</button>
+                                </div>
                             </div>
                             <div class="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pr-1" data-palette-scroll-area>
                                 @if ($paletteAssignments === [])
@@ -168,10 +171,11 @@
                                         type="button"
                                         draggable="true"
                                         data-palette-item
+                                        data-palette-kind="{{ str_starts_with($item['id'], 'mapel:') ? 'mapel' : 'activity' }}"
                                         data-item-id="{{ $item['id'] }}"
                                         data-color="{{ $item['warna'] }}"
+                                        @if (str_starts_with($item['id'], 'activity:')) hidden @endif
                                     >
-                                        <span class="text-[11px] font-bold uppercase tracking-wide">{{ $item['kode'] }}</span>
                                         <span class="text-sm font-bold">{{ $item['nama'] }}</span>
                                         <span class="text-xs opacity-80">{{ $item['keterangan'] }}</span>
                                         <span class="mt-1 text-[11px] font-semibold"><span data-item-count>{{ $item['jam_terpasang'] }}</span> sesi terpasang</span>
@@ -225,9 +229,7 @@
                                                                 <button class="flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border p-2 text-left transition {{ $slot ? 'border-solid '.$paletteColors[$slotColor] : 'border-dashed border-slate-300 bg-white text-slate-400 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200' }}" type="button" data-open-slot data-day="{{ $hari }}" data-session="{{ $sesi }}">
                                                                     <span data-slot-content class="{{ $slot ? 'w-full rounded-md border p-1.5 '.$paletteColors[$slotColor] : '' }}">
                                                                         @if ($slot)
-                                                                            <span class="block text-[10px] font-bold" data-slot-code>{{ $slot['kode'] }}</span>
                                                                             <span class="block text-xs font-bold leading-tight" data-slot-subject>{{ $slot['nama'] }}</span>
-                                                                            <span class="mt-1 block text-[10px] leading-tight opacity-80" data-slot-detail>{{ $slot['keterangan'] }}</span>
                                                                         @else
                                                                             <span data-slot-empty class="text-[11px]">+ Pilih isi slot</span>
                                                                         @endif
@@ -332,7 +334,7 @@
                                 <select class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" data-schedule-item-select>
                                     <option value="">Pilih isi slot</option>
                                     @foreach ($paletteItems as $item)
-                                        <option value="{{ $item['id'] }}">{{ $item['kode'] }} · {{ $item['nama'] }} — {{ $item['keterangan'] }}</option>
+                                        <option value="{{ $item['id'] }}">{{ $item['nama'] }}</option>
                                     @endforeach
                                 </select>
                             </label>
@@ -640,6 +642,7 @@
                 let pendingSlot = null;
                 let pendingDurationSession = null;
                 let paletteDragInProgress = false;
+                let activePaletteCategory = 'mapel';
 
                 document.querySelector('[data-open-schedule-settings]')?.addEventListener('click', () => settingsDialog?.showModal());
 
@@ -720,18 +723,11 @@
                         return;
                     }
 
-                    const code = document.createElement('span');
                     const name = document.createElement('span');
-                    const detail = document.createElement('span');
-
-                    code.className = 'block text-[10px] font-bold';
-                    code.textContent = item.kode;
                     name.className = 'block text-xs font-bold leading-tight';
                     name.textContent = item.nama;
-                    detail.className = 'mt-1 block text-[10px] leading-tight opacity-80';
-                    detail.textContent = item.keterangan;
                     content.className = `w-full rounded-md border p-1.5 ${colors[item.warna] ?? colors[0]}`;
-                    content.append(code, name, detail);
+                    content.append(name);
                     openButton.className = `flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border border-transparent p-2 text-left transition hover:brightness-95 ${colors[item.warna] ?? colors[0]}`;
                 };
 
@@ -924,6 +920,28 @@
                     showScheduleFeedback(`${itemsById.get(itemId).nama} ditambahkan ke ${day}, jam ke-${session}.`);
                     emptyCell.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
                 };
+
+                document.querySelectorAll('[data-palette-category]').forEach((button) => {
+                    button.addEventListener('click', () => {
+                        activePaletteCategory = button.dataset.paletteCategory;
+
+                        document.querySelectorAll('[data-palette-category]').forEach((categoryButton) => {
+                            const isActive = categoryButton === button;
+                            categoryButton.setAttribute('aria-pressed', String(isActive));
+                            categoryButton.className = isActive
+                                ? 'rounded-lg border border-blue-600 bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition'
+                                : 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50';
+                        });
+
+                        document.querySelectorAll('[data-palette-item]').forEach((card) => {
+                            card.hidden = card.dataset.paletteKind !== activePaletteCategory;
+                        });
+                    });
+                });
+
+                document.querySelectorAll('[data-palette-item]').forEach((card) => {
+                    card.hidden = card.dataset.paletteKind !== activePaletteCategory;
+                });
 
                 document.querySelectorAll('[data-palette-item]').forEach((card) => {
                     card.addEventListener('dragstart', (event) => {
