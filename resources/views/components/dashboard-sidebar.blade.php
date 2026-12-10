@@ -24,6 +24,7 @@
         ],
         'siswa' => [
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
+            ['label' => 'Jadwal Pelajaran', 'icon' => 'calendar', 'route' => 'siswa.jadwal'],
             ['label' => 'Tahun Ajaran', 'icon' => 'calendar', 'route' => null],
             ['label' => 'Tugas', 'icon' => 'tasks', 'route' => null],
             ['label' => 'Chat', 'icon' => 'chat', 'route' => null],

@@ -13,7 +13,18 @@
         ];
         $addFormHasErrors = $errors->hasAny($addFields);
         $dateFormHasErrors = $errors->hasAny(['tanggal_mulai', 'tanggal_selesai']);
+        $scheduleSettingsHasErrors = $errors->hasAny(['jam_mulai', 'durasi_menit', 'durasi_per_sesi', 'jumlah_sesi', 'hari_aktif'])
+            || collect($errors->keys())->contains(fn (string $key): bool => str_starts_with($key, 'durasi_per_sesi.'));
         $semesterDateUrl = route('admin.akademik.semester.dates', ['semester' => '__SEMESTER__']);
+        $paletteColors = [
+            'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
+            'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+            'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200',
+            'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
+            'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200',
+            'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-200',
+        ];
+        $selectedScheduleDays = old('hari_aktif', $scheduleSettings->hari_aktif);
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -91,22 +102,252 @@
                 @if ($tab === 'jadwal-pelajaran') aria-current="page" @endif
             >
                 Jadwal Pelajaran
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Segera</span>
             </a>
         </nav>
 
         @if ($tab === 'jadwal-pelajaran')
-            <section class="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm">
-                <span class="grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700" aria-hidden="true">
-                    <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
-                        <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17M8 13h3M8 16h3M14 13h2.5"/>
-                    </svg>
-                </span>
-                <h2 class="text-lg font-bold text-slate-900">Jadwal Pelajaran Segera Hadir</h2>
-                <p class="max-w-xl text-sm leading-relaxed text-slate-600">
-                    Modul penyusunan jadwal pelajaran per kelas dan hari sedang disiapkan.
-                </p>
+            <section class="flex flex-col gap-5">
+                @if ($selectedKelas)
+                    <section class="flex flex-col gap-4 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5">
+                        <nav class="flex min-w-0 items-center gap-2" aria-label="Navigasi kelas" data-class-tab-navigation>
+                            @if ($kelasOptions->count() > 1)
+                                <button class="grid size-9 shrink-0 place-items-center rounded-lg border border-blue-200 bg-white text-lg font-bold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" aria-label="Gulir tab kelas ke kiri" data-class-tab-scroll="-1">‹</button>
+                            @endif
+                            <div class="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto border-b border-blue-200 scroll-smooth whitespace-nowrap" data-class-tabs>
+                                @foreach ($kelasOptions as $kelasOption)
+                                    <a class="{{ $selectedKelas->is($kelasOption) ? 'border-blue-700 bg-white text-blue-700' : 'border-transparent text-slate-500 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700' }} shrink-0 rounded-t-lg border-x border-t border-b-2 px-4 py-2.5 text-sm font-semibold transition"
+                                        href="{{ route('admin.akademik', ['tab' => 'jadwal-pelajaran', 'kelas_id' => $kelasOption->getKey()]) }}"
+                                        @if ($selectedKelas->is($kelasOption)) aria-current="page" @endif
+                                        data-class-tab
+                                    >{{ $kelasOption->nama_kelas }}</a>
+                                @endforeach
+                            </div>
+                            @if ($kelasOptions->count() > 1)
+                                <button class="grid size-9 shrink-0 place-items-center rounded-lg border border-blue-200 bg-white text-lg font-bold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" aria-label="Gulir tab kelas ke kanan" data-class-tab-scroll="1">›</button>
+                            @endif
+                        </nav>
+
+                        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex flex-col gap-1">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Jadwal kelas</p>
+                            <h2 class="text-xl font-bold text-slate-900">{{ $selectedKelas->nama_kelas }}</h2>
+                            <p class="text-sm text-slate-600">
+                                {{ $selectedKelas->jurusan?->nama_jurusan ?? 'Jurusan belum diatur' }}
+                                <span class="mx-1 text-slate-300">•</span>
+                                Wali kelas: {{ $selectedKelas->waliKelas?->user?->name ?? 'Belum diatur' }}
+                                @if ($activeTahunAkademik && $activeSemester)
+                                    <span class="mx-1 text-slate-300">•</span>
+                                    {{ $activeTahunAkademik->nama_tahun }} · {{ $activeSemester->nama }}
+                                @endif
+                            </p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button class="rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50" type="button" data-open-schedule-settings>Pengaturan Jam &amp; Hari</button>
+                                <a class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" href="{{ route('admin.akademik.jadwal.print', $selectedKelas) }}" target="_blank" rel="noopener">Cetak / PDF</a>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div class="grid items-start gap-5 xl:grid-cols-[minmax(16rem,0.75fr)_minmax(0,2fr)]">
+                        <aside class="flex max-h-[calc(100vh-2rem)] min-h-0 flex-col gap-3 self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 xl:sticky xl:top-4" aria-labelledby="schedule-palette-heading">
+                            <div class="shrink-0">
+                                <h3 class="font-bold text-slate-900 dark:text-slate-100" id="schedule-palette-heading">Palet Jadwal</h3>
+                                <p class="mt-1 text-xs leading-relaxed text-slate-500">Klik kartu untuk mengisi slot kosong berikutnya. Seret kartu ke slot tertentu. Daftar ini bisa digulir.</p>
+                            </div>
+                            <div class="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pr-1" data-palette-scroll-area>
+                                @if ($paletteAssignments === [])
+                                    <div class="shrink-0 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 dark:border-slate-600 dark:bg-slate-800">
+                                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Belum ada mapel dan guru untuk kelas ini.</p>
+                                        <p class="mt-1 text-xs leading-relaxed text-slate-500">Mapel yang ditugaskan di Administrasi Kelas akan muncul di sini.</p>
+                                        <a class="mt-3 inline-flex rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800" href="{{ route('admin.administrasi.kelas.show', $selectedKelas) }}">Buka Administrasi Kelas</a>
+                                    </div>
+                                @endif
+                                @foreach ($paletteItems as $item)
+                                    <button
+                                        class="flex shrink-0 cursor-grab flex-col gap-1 rounded-xl border p-3 text-left transition hover:shadow-sm active:cursor-grabbing {{ $paletteColors[$item['warna']] }}"
+                                        type="button"
+                                        draggable="true"
+                                        data-palette-item
+                                        data-item-id="{{ $item['id'] }}"
+                                        data-color="{{ $item['warna'] }}"
+                                    >
+                                        <span class="text-[11px] font-bold uppercase tracking-wide">{{ $item['kode'] }}</span>
+                                        <span class="text-sm font-bold">{{ $item['nama'] }}</span>
+                                        <span class="text-xs opacity-80">{{ $item['keterangan'] }}</span>
+                                        <span class="mt-1 text-[11px] font-semibold"><span data-item-count>{{ $item['jam_terpasang'] }}</span> sesi terpasang</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </aside>
+
+                        <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="schedule-grid-heading">
+                            <header class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <h3 class="font-bold text-slate-900 dark:text-slate-100" id="schedule-grid-heading">Jadwal Mingguan</h3>
+                                    <p class="mt-1 text-xs text-slate-500">Klik header kolom untuk mengubah durasi. Seret header untuk memindahkan kolom beserta isinya.</p>
+                                </div>
+                                <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit" form="schedule-grid-form">Simpan Jadwal</button>
+                            </header>
+                            <p class="px-5 pt-3 text-sm text-blue-700 dark:text-blue-300" role="status" aria-live="polite" data-schedule-feedback></p>
+                            <form id="schedule-grid-form" method="POST" action="{{ route('admin.akademik.jadwal.store') }}" data-schedule-form>
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="kelas_id" value="{{ $selectedKelas->getKey() }}">
+                                <input type="hidden" name="entries_json" value="" data-schedule-entries>
+                                <input type="hidden" name="durasi_per_sesi_json" value="" data-schedule-durations>
+                                <div class="overflow-x-auto p-4">
+                                    <table class="w-full min-w-[900px] border-separate border-spacing-1 text-left text-xs" data-schedule-grid>
+                                        <thead>
+                                            <tr>
+                                                <th class="sticky left-0 z-10 rounded-lg bg-slate-100 px-3 py-3 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>Hari</th>
+                                                @foreach ($scheduleTimeRanges as $sesi => $range)
+                                                    <th class="min-w-24 rounded-lg bg-blue-50 p-0 text-center text-blue-800 transition dark:bg-blue-950 dark:text-blue-200" draggable="true" data-session-header data-session="{{ $sesi }}" title="Klik untuk mengubah durasi. Seret untuk memindahkan kolom.">
+                                                        <button class="flex w-full cursor-grab flex-col items-center gap-1 px-2 py-3 active:cursor-grabbing" type="button" data-edit-session-duration aria-label="Ubah durasi kolom jam ke-{{ $sesi }}">
+                                                            <span class="block font-bold" data-session-number>Jam ke-{{ $sesi }}</span>
+                                                            <span class="block whitespace-nowrap text-[10px] font-medium text-slate-500" data-session-range>{{ $range['mulai'] }} - {{ $range['selesai'] }} · {{ $range['durasi'] }} menit</span>
+                                                        </button>
+                                                    </th>
+                                                @endforeach
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($scheduleSettings->hari_aktif as $hari)
+                                                <tr>
+                                                    <th class="sticky left-0 z-10 rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>{{ $hari }}</th>
+                                                    @foreach ($scheduleTimeRanges as $sesi => $range)
+                                                        @php
+                                                            $slot = $scheduleGrid[$hari][$sesi] ?? null;
+                                                            $slotColor = $slot['warna'] ?? 0;
+                                                        @endphp
+                                                        <td class="min-w-24 rounded-lg bg-slate-50 p-1 align-top dark:bg-slate-800/60" data-schedule-column data-session="{{ $sesi }}">
+                                                            <div class="relative min-h-24" data-schedule-cell data-day="{{ $hari }}" data-session="{{ $sesi }}" data-item-id="{{ $slot['item_id'] ?? '' }}" draggable="{{ $slot && $slot['item_id'] ? 'true' : 'false' }}">
+                                                                <button class="flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border p-2 text-left transition {{ $slot ? 'border-solid '.$paletteColors[$slotColor] : 'border-dashed border-slate-300 bg-white text-slate-400 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200' }}" type="button" data-open-slot data-day="{{ $hari }}" data-session="{{ $sesi }}">
+                                                                    <span data-slot-content class="{{ $slot ? 'w-full rounded-md border p-1.5 '.$paletteColors[$slotColor] : '' }}">
+                                                                        @if ($slot)
+                                                                            <span class="block text-[10px] font-bold" data-slot-code>{{ $slot['kode'] }}</span>
+                                                                            <span class="block text-xs font-bold leading-tight" data-slot-subject>{{ $slot['nama'] }}</span>
+                                                                            <span class="mt-1 block text-[10px] leading-tight opacity-80" data-slot-detail>{{ $slot['keterangan'] }}</span>
+                                                                        @else
+                                                                            <span data-slot-empty class="text-[11px]">+ Pilih isi slot</span>
+                                                                        @endif
+                                                                    </span>
+                                                                </button>
+                                                                <button class="absolute right-1 top-1 z-10 grid size-6 place-items-center rounded-full bg-white/90 text-sm font-bold text-slate-500 shadow-sm hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800/90 dark:text-slate-300" type="button" data-clear-slot aria-label="Kosongkan {{ $hari }}, jam ke-{{ $sesi }}" @if (! $slot) hidden @endif>×</button>
+                                                            </div>
+                                                        </td>
+                                                    @endforeach
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </form>
+                        </section>
+                    </div>
+
+                    <dialog class="m-auto w-[min(100%-2rem,36rem)] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-slate-950/40" id="schedule-settings-dialog" aria-labelledby="schedule-settings-title">
+                        <form class="flex max-h-[90vh] flex-col" method="POST" action="{{ route('admin.akademik.jadwal.settings', ['tab' => 'jadwal-pelajaran', 'kelas_id' => $selectedKelas->getKey()]) }}">
+                            @csrf
+                            <input type="hidden" name="kelas_id" value="{{ $selectedKelas->getKey() }}">
+                            <header class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Pengaturan kelas</p>
+                                    <h3 class="mt-1 text-lg font-bold text-slate-900" id="schedule-settings-title">Jam &amp; Hari Aktif</h3>
+                                </div>
+                                <button class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" type="button" data-close-schedule-dialog aria-label="Tutup">×</button>
+                            </header>
+                            <div class="flex flex-col gap-4 overflow-y-auto p-5">
+                                <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                                    Jam Mulai Pelajaran Pertama
+                                    <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="time" name="jam_mulai" value="{{ old('jam_mulai', substr($scheduleSettings->jam_mulai, 0, 5)) }}" required>
+                                    @error('jam_mulai')<span class="text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                </label>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                                        Durasi Default per Sesi (menit)
+                                        <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="number" name="durasi_menit" min="1" max="180" value="{{ old('durasi_menit', $scheduleSettings->durasi_menit) }}" required>
+                                        @error('durasi_menit')<span class="text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                    </label>
+                                    <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                                        Jumlah Sesi per Hari
+                                        <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="number" name="jumlah_sesi" min="1" max="12" value="{{ old('jumlah_sesi', $scheduleSettings->jumlah_sesi) }}" required>
+                                        @error('jumlah_sesi')<span class="text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                    </label>
+                                </div>
+                                <fieldset>
+                                    <legend class="text-sm font-semibold text-slate-700">Durasi khusus</legend>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-500">Klik header kolom jam pada tabel untuk mengatur durasi kolom tersebut. Durasi mengikuti kolom saat kolom dipindahkan, dan berlaku untuk semua hari.</p>
+                                </fieldset>
+                                <fieldset>
+                                    <legend class="mb-2 text-sm font-semibold text-slate-700">Hari Aktif</legend>
+                                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                        @foreach ($scheduleDays as $hari)
+                                            <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                                                <input class="rounded border-slate-300 text-blue-700 focus:ring-blue-500" type="checkbox" name="hari_aktif[]" value="{{ $hari }}" @checked(in_array($hari, $selectedScheduleDays, true))>
+                                                {{ $hari }}
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('hari_aktif')<span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                    @error('hari_aktif.*')<span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                </fieldset>
+                            </div>
+                            <footer class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4">
+                                <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-schedule-dialog>Batal</button>
+                                <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Pengaturan</button>
+                            </footer>
+                        </form>
+                    </dialog>
+
+                    <dialog class="m-auto w-[min(100%-2rem,26rem)] rounded-2xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40 dark:bg-slate-900" id="session-duration-dialog" aria-labelledby="session-duration-title">
+                        <form method="dialog" class="flex flex-col gap-4 p-5">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Pengaturan kolom</p>
+                                <h3 class="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100" id="session-duration-title" data-session-duration-title>Atur durasi sesi</h3>
+                            </div>
+                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                Durasi sesi (menit)
+                                <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="number" min="1" max="180" required data-session-duration-value>
+                            </label>
+                            <p class="text-xs leading-relaxed text-slate-500">Durasi berlaku untuk kolom ini di semua hari. Simpan perubahan lewat tombol “Simpan Jadwal”.</p>
+                            <div class="flex flex-wrap justify-between gap-2">
+                                <button class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200" type="button" data-reset-session-duration>Kembali ke default</button>
+                                <div class="flex gap-2">
+                                    <button class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200" value="cancel">Batal</button>
+                                    <button class="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white" value="apply" data-apply-session-duration>Terapkan</button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog class="m-auto w-[min(100%-2rem,28rem)] rounded-2xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40 dark:bg-slate-900" id="schedule-assignment-dialog" aria-labelledby="schedule-assignment-title">
+                        <form method="dialog" class="flex flex-col gap-4 p-5">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Isi slot jadwal</p>
+                                <h3 class="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100" id="schedule-assignment-title">Pilih Isi Slot</h3>
+                            </div>
+                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                                Mata pelajaran atau kegiatan
+                                <select class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" data-schedule-item-select>
+                                    <option value="">Pilih isi slot</option>
+                                    @foreach ($paletteItems as $item)
+                                        <option value="{{ $item['id'] }}">{{ $item['kode'] }} · {{ $item['nama'] }} — {{ $item['keterangan'] }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <div class="flex justify-end gap-2">
+                                <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200" value="cancel">Batal</button>
+                                <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white" value="assign" data-assign-slot>Simpan Slot</button>
+                            </div>
+                        </form>
+                    </dialog>
+                @else
+                    <section class="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                        <h3 class="text-lg font-bold text-slate-900">Belum ada data kelas</h3>
+                        <p class="max-w-xl text-sm text-slate-500">Tambahkan kelas melalui Master Data, lalu atur penugasan guru dan mata pelajaran di Administrasi.</p>
+                        <a class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" href="{{ route('admin.master-data', ['tab' => 'kelas']) }}">Buka Master Data Kelas</a>
+                    </section>
+                @endif
             </section>
         @else
             <section class="flex flex-col gap-4" aria-labelledby="academic-years-heading">
@@ -321,6 +562,560 @@
             </footer>
         </form>
     </dialog>
+
+    @if ($tab === 'jadwal-pelajaran' && $selectedKelas)
+        <script>
+            (() => {
+                const classTabs = document.querySelector('[data-class-tabs]');
+
+                if (classTabs) {
+                    const classTabNavigation = classTabs.closest('[data-class-tab-navigation]');
+                    const scrollButtons = classTabNavigation?.querySelectorAll('[data-class-tab-scroll]') ?? [];
+                    const activeTab = classTabs.querySelector('[aria-current="page"]');
+
+                    if (activeTab) {
+                        const activeTabLeft = activeTab.getBoundingClientRect().left
+                            - classTabs.getBoundingClientRect().left
+                            + classTabs.scrollLeft;
+                        const activeTabRight = activeTabLeft + activeTab.offsetWidth;
+
+                        if (activeTabLeft < classTabs.scrollLeft) {
+                            classTabs.scrollLeft = activeTabLeft;
+                        } else if (activeTabRight > classTabs.scrollLeft + classTabs.clientWidth) {
+                            classTabs.scrollLeft = activeTabRight - classTabs.clientWidth;
+                        }
+                    }
+
+                    const updateClassTabScrollButtons = () => {
+                        const maxScrollLeft = classTabs.scrollWidth - classTabs.clientWidth;
+
+                        classTabNavigation?.querySelector('[data-class-tab-scroll="-1"]')
+                            ?.toggleAttribute('disabled', classTabs.scrollLeft <= 1);
+                        classTabNavigation?.querySelector('[data-class-tab-scroll="1"]')
+                            ?.toggleAttribute('disabled', classTabs.scrollLeft >= maxScrollLeft - 1);
+                    };
+
+                    scrollButtons.forEach((button) => {
+                        button.addEventListener('click', () => {
+                            classTabs.scrollBy({
+                                left: Number(button.dataset.classTabScroll) * Math.max(classTabs.clientWidth * 0.75, 160),
+                                behavior: 'smooth',
+                            });
+                        });
+                    });
+
+                    classTabs.addEventListener('scroll', updateClassTabScrollButtons, { passive: true });
+                    window.addEventListener('resize', updateClassTabScrollButtons, { passive: true });
+                    updateClassTabScrollButtons();
+                }
+
+                const settingsDialog = document.querySelector('#schedule-settings-dialog');
+                const assignmentDialog = document.querySelector('#schedule-assignment-dialog');
+                const durationDialog = document.querySelector('#session-duration-dialog');
+                const itemSelect = document.querySelector('[data-schedule-item-select]');
+                const durationInput = document.querySelector('[data-session-duration-value]');
+                const durationTitle = document.querySelector('[data-session-duration-title]');
+                const durationHiddenInput = document.querySelector('[data-schedule-durations]');
+                const grid = document.querySelector('[data-schedule-grid]');
+                const scheduleForm = document.querySelector('[data-schedule-form]');
+                const entriesInput = document.querySelector('[data-schedule-entries]');
+                const paletteItems = {{ Js::from($paletteItems) }};
+                const state = {{ Js::from($initialGrid) }};
+                const itemsById = new Map(paletteItems.map((item) => [item.id, item]));
+                const scheduleStart = {{ Js::from(substr($scheduleSettings->jam_mulai, 0, 5)) }};
+                const defaultDuration = {{ Js::from((int) $scheduleSettings->durasi_menit) }};
+                const durationOverrides = Object.assign({}, {{ Js::from($scheduleSettings->durasi_per_sesi ?? []) }});
+                const feedback = document.querySelector('[data-schedule-feedback]');
+                const colors = [
+                    'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
+                    'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+                    'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200',
+                    'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
+                    'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-200',
+                    'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-200',
+                ];
+                let pendingSlot = null;
+                let pendingDurationSession = null;
+                let paletteDragInProgress = false;
+
+                document.querySelector('[data-open-schedule-settings]')?.addEventListener('click', () => settingsDialog?.showModal());
+
+                document.querySelectorAll('[data-close-schedule-dialog]').forEach((button) => {
+                    button.addEventListener('click', () => settingsDialog?.close());
+                });
+
+                settingsDialog?.addEventListener('click', (event) => {
+                    if (event.target === settingsDialog) {
+                        settingsDialog.close();
+                    }
+                });
+
+                if (!grid
+                    || !scheduleForm
+                    || !entriesInput
+                    || !durationHiddenInput
+                    || !assignmentDialog
+                    || !durationDialog
+                    || !(itemSelect instanceof HTMLSelectElement)
+                    || !(durationInput instanceof HTMLInputElement)) {
+                    return;
+                }
+
+                let columnOrder = [...grid.querySelectorAll('[data-session-header]')]
+                    .map((header) => header.dataset.session);
+
+                const getItemId = (day, session) => state[day]?.[session] ?? null;
+
+                const setItemId = (day, session, itemId) => {
+                    state[day] ??= {};
+                    state[day][session] = itemId;
+                };
+
+                const updatePaletteItemCounts = () => {
+                    const counts = new Map();
+
+                    Object.values(state).forEach((sessions) => {
+                        Object.values(sessions).forEach((itemId) => {
+                            if (itemId !== null && itemId !== '') {
+                                counts.set(itemId, (counts.get(itemId) ?? 0) + 1);
+                            }
+                        });
+                    });
+
+                    document.querySelectorAll('[data-palette-item]').forEach((card) => {
+                        const count = card.querySelector('[data-item-count]');
+
+                        if (count) {
+                            count.textContent = String(counts.get(card.dataset.itemId) ?? 0);
+                        }
+                    });
+                };
+
+                const renderCell = (cell) => {
+                    const day = cell.dataset.day;
+                    const session = cell.dataset.session;
+                    const itemId = getItemId(day, session);
+                    const item = itemId === null ? null : itemsById.get(String(itemId));
+                    const openButton = cell.querySelector('[data-open-slot]');
+                    const content = cell.querySelector('[data-slot-content]');
+                    const clearButton = cell.querySelector('[data-clear-slot]');
+
+                    if (!openButton || !content || !clearButton) {
+                        return;
+                    }
+
+                    cell.dataset.itemId = item ? item.id : '';
+                    cell.draggable = Boolean(item);
+                    clearButton.hidden = !item;
+                    content.replaceChildren();
+
+                    if (!item) {
+                        content.className = 'w-full text-center text-[11px] text-slate-400';
+                        content.textContent = '+ Klik / seret ke sini';
+                        openButton.className = 'flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white p-2 text-left text-slate-400 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200';
+                        return;
+                    }
+
+                    const code = document.createElement('span');
+                    const name = document.createElement('span');
+                    const detail = document.createElement('span');
+
+                    code.className = 'block text-[10px] font-bold';
+                    code.textContent = item.kode;
+                    name.className = 'block text-xs font-bold leading-tight';
+                    name.textContent = item.nama;
+                    detail.className = 'mt-1 block text-[10px] leading-tight opacity-80';
+                    detail.textContent = item.keterangan;
+                    content.className = `w-full rounded-md border p-1.5 ${colors[item.warna] ?? colors[0]}`;
+                    content.append(code, name, detail);
+                    openButton.className = `flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border border-transparent p-2 text-left transition hover:brightness-95 ${colors[item.warna] ?? colors[0]}`;
+                };
+
+                const renderSchedule = () => {
+                    grid.querySelectorAll('[data-schedule-cell]').forEach(renderCell);
+                    updatePaletteItemCounts();
+                };
+
+                const minutesToClock = (minutes) => {
+                    const normalizedMinutes = minutes % (24 * 60);
+                    const hours = String(Math.floor(normalizedMinutes / 60)).padStart(2, '0');
+                    const remainder = String(normalizedMinutes % 60).padStart(2, '0');
+
+                    return `${hours}:${remainder}`;
+                };
+
+                const clockToMinutes = (clock) => {
+                    const [hours, minutes] = clock.split(':').map(Number);
+
+                    return hours * 60 + minutes;
+                };
+
+                const durationForSession = (session) => Number(durationOverrides[session] ?? defaultDuration);
+
+                const renderColumnTimes = () => {
+                    let startMinutes = clockToMinutes(scheduleStart);
+
+                    columnOrder.forEach((session, index) => {
+                        const header = grid.querySelector(`[data-session-header][data-session="${session}"]`);
+                        const duration = durationForSession(session);
+                        const range = header?.querySelector('[data-session-range]');
+                        const label = header?.querySelector('[data-session-number]');
+
+                        if (range) {
+                            range.textContent = `${minutesToClock(startMinutes)} - ${minutesToClock(startMinutes + duration)} · ${duration} menit`;
+                        }
+
+                        if (label) {
+                            label.textContent = `Jam ke-${index + 1}`;
+                        }
+
+                        startMinutes += duration;
+                    });
+                };
+
+                const showScheduleFeedback = (message) => {
+                    if (feedback) {
+                        feedback.textContent = message;
+                    }
+                };
+
+                const moveColumn = (sourceSession, targetSession, insertAfter) => {
+                    if (sourceSession === targetSession) {
+                        return;
+                    }
+
+                    const reorderedColumns = [...columnOrder].filter((session) => session !== sourceSession);
+                    const targetIndex = reorderedColumns.indexOf(targetSession);
+
+                    if (targetIndex === -1) {
+                        return;
+                    }
+
+                    reorderedColumns.splice(targetIndex + (insertAfter ? 1 : 0), 0, sourceSession);
+                    columnOrder = reorderedColumns;
+
+                    const headerRow = grid.tHead?.rows[0];
+                    const headerBySession = new Map(
+                        [...grid.querySelectorAll('[data-session-header]')]
+                            .map((header) => [header.dataset.session, header]),
+                    );
+
+                    if (headerRow) {
+                        const fragment = document.createDocumentFragment();
+                        columnOrder.forEach((session) => fragment.append(headerBySession.get(session)));
+                        headerRow.append(fragment);
+                    }
+
+                    grid.querySelectorAll('tbody tr').forEach((row) => {
+                        const cellsBySession = new Map(
+                            [...row.querySelectorAll('[data-schedule-column]')]
+                                .map((column) => [column.dataset.session, column]),
+                        );
+                        const fragment = document.createDocumentFragment();
+                        columnOrder.forEach((session) => fragment.append(cellsBySession.get(session)));
+                        row.append(fragment);
+                    });
+
+                    renderColumnTimes();
+                    showScheduleFeedback('Kolom dan seluruh isinya dipindahkan. Klik “Simpan Jadwal” untuk menyimpan perubahan.');
+                };
+
+                const clearColumnDropTargets = () => {
+                    grid.querySelectorAll('[data-session-header]').forEach((header) => {
+                        header.style.outline = '';
+                        header.style.outlineOffset = '';
+                    });
+                };
+
+                const openDurationDialog = (header) => {
+                    pendingDurationSession = header.dataset.session;
+                    const position = columnOrder.indexOf(pendingDurationSession) + 1;
+
+                    if (durationTitle) {
+                        durationTitle.textContent = `Atur durasi Jam ke-${position}`;
+                    }
+
+                    durationInput.value = String(durationForSession(pendingDurationSession));
+                    durationDialog.showModal();
+                };
+
+                document.querySelector('[data-reset-session-duration]')?.addEventListener('click', () => {
+                    durationInput.value = String(defaultDuration);
+                });
+
+                durationDialog.addEventListener('close', () => {
+                    if (durationDialog.returnValue === 'apply' && pendingDurationSession !== null) {
+                        const duration = Number(durationInput.value);
+
+                        if (Number.isInteger(duration) && duration >= 1 && duration <= 180) {
+                            if (duration === defaultDuration) {
+                                delete durationOverrides[pendingDurationSession];
+                            } else {
+                                durationOverrides[pendingDurationSession] = duration;
+                            }
+
+                            renderColumnTimes();
+                            showScheduleFeedback('Durasi kolom diperbarui. Klik “Simpan Jadwal” untuk menyimpan perubahan.');
+                        }
+                    }
+
+                    pendingDurationSession = null;
+                });
+
+                renderColumnTimes();
+
+                const assignToFirstEmptySlot = (itemId) => {
+                    const emptyCell = [...grid.querySelectorAll('[data-schedule-cell]')]
+                        .find((cell) => !getItemId(cell.dataset.day, cell.dataset.session));
+
+                    if (!emptyCell) {
+                        showScheduleFeedback('Semua slot jadwal sudah terisi. Kosongkan satu slot terlebih dahulu.');
+
+                        return;
+                    }
+
+                    const { day, session } = emptyCell.dataset;
+                    setItemId(day, session, itemId);
+                    renderSchedule();
+                    showScheduleFeedback(`${itemsById.get(itemId).nama} ditambahkan ke ${day}, jam ke-${session}.`);
+                    emptyCell.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                };
+
+                document.querySelectorAll('[data-palette-item]').forEach((card) => {
+                    card.addEventListener('dragstart', (event) => {
+                        paletteDragInProgress = true;
+                        const payload = `palette|${card.dataset.itemId}`;
+                        event.dataTransfer?.setData('application/x-nextask-schedule', payload);
+                        event.dataTransfer?.setData('text/plain', payload);
+
+                        if (event.dataTransfer) {
+                            event.dataTransfer.effectAllowed = 'copy';
+                        }
+                    });
+
+                    card.addEventListener('dragend', () => {
+                        window.setTimeout(() => {
+                            paletteDragInProgress = false;
+                        }, 0);
+                    });
+
+                    card.addEventListener('click', () => {
+                        if (!paletteDragInProgress && itemsById.has(card.dataset.itemId)) {
+                            assignToFirstEmptySlot(card.dataset.itemId);
+                        }
+                    });
+                });
+
+                grid.addEventListener('dragstart', (event) => {
+                    const header = event.target instanceof Element ? event.target.closest('[data-session-header]') : null;
+
+                    if (header) {
+                        const payload = `column|${header.dataset.session}`;
+                        event.dataTransfer?.setData('application/x-nextask-schedule', payload);
+                        event.dataTransfer?.setData('text/plain', payload);
+
+                        if (event.dataTransfer) {
+                            event.dataTransfer.effectAllowed = 'move';
+                        }
+
+                        return;
+                    }
+
+                    if (event.target instanceof Element && event.target.closest('[data-clear-slot]')) {
+                        event.preventDefault();
+
+                        return;
+                    }
+
+                    const cell = event.target instanceof Element ? event.target.closest('[data-schedule-cell]') : null;
+
+                    if (!cell || !getItemId(cell.dataset.day, cell.dataset.session)) {
+                        event.preventDefault();
+
+                        return;
+                    }
+
+                    const payload = `slot|${cell.dataset.day}|${cell.dataset.session}`;
+                    event.dataTransfer?.setData('application/x-nextask-schedule', payload);
+                    event.dataTransfer?.setData('text/plain', payload);
+
+                    if (event.dataTransfer) {
+                        event.dataTransfer.effectAllowed = 'move';
+                    }
+                });
+
+                grid.addEventListener('dragover', (event) => {
+                    const header = event.target instanceof Element ? event.target.closest('[data-session-header]') : null;
+                    const cell = event.target instanceof Element ? event.target.closest('[data-schedule-cell]') : null;
+
+                    if (header) {
+                        event.preventDefault();
+                        clearColumnDropTargets();
+                        header.style.outline = '2px solid #2563eb';
+                        header.style.outlineOffset = '-2px';
+                    } else if (cell) {
+                        event.preventDefault();
+                    }
+                });
+
+                grid.addEventListener('dragleave', (event) => {
+                    const header = event.target instanceof Element ? event.target.closest('[data-session-header]') : null;
+
+                    if (header && !header.contains(event.relatedTarget)) {
+                        header.style.outline = '';
+                        header.style.outlineOffset = '';
+                    }
+                });
+
+                grid.addEventListener('dragend', clearColumnDropTargets);
+
+                grid.addEventListener('drop', (event) => {
+                    const header = event.target instanceof Element ? event.target.closest('[data-session-header]') : null;
+                    const dragPayload = event.dataTransfer
+                        ? event.dataTransfer.getData('application/x-nextask-schedule')
+                            || event.dataTransfer.getData('text/plain')
+                        : '';
+                    const [sourceType, first, second] = dragPayload.split('|');
+
+                    if (header) {
+                        if (event.dataTransfer) {
+                            event.preventDefault();
+
+                            if (sourceType === 'column') {
+                                const bounds = header.getBoundingClientRect();
+                                moveColumn(first, header.dataset.session, event.clientX > bounds.left + bounds.width / 2);
+                            }
+                        }
+
+                        clearColumnDropTargets();
+                        return;
+                    }
+
+                    const cell = event.target instanceof Element ? event.target.closest('[data-schedule-cell]') : null;
+
+                    if (!cell || !event.dataTransfer) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    const targetDay = cell.dataset.day;
+                    const targetSession = cell.dataset.session;
+
+                    if (sourceType === 'palette') {
+                        if (itemsById.has(first)) {
+                            setItemId(targetDay, targetSession, first);
+                            renderSchedule();
+                        }
+
+                        return;
+                    }
+
+                    if (sourceType !== 'slot' || first === targetDay && second === targetSession) {
+                        return;
+                    }
+
+                    const sourceItemId = getItemId(first, second);
+
+                    if (!sourceItemId) {
+                        return;
+                    }
+
+                    const targetItemId = getItemId(targetDay, targetSession);
+                    setItemId(targetDay, targetSession, sourceItemId);
+                    setItemId(first, second, targetItemId);
+                    renderSchedule();
+                });
+
+                grid.addEventListener('click', (event) => {
+                    const durationButton = event.target instanceof Element
+                        ? event.target.closest('[data-edit-session-duration]')
+                        : null;
+
+                    if (durationButton) {
+                        const header = durationButton.closest('[data-session-header]');
+
+                        if (header) {
+                            openDurationDialog(header);
+                        }
+
+                        return;
+                    }
+
+                    const clearButton = event.target instanceof Element ? event.target.closest('[data-clear-slot]') : null;
+
+                    if (clearButton) {
+                        const cell = clearButton.closest('[data-schedule-cell]');
+
+                        if (cell) {
+                            setItemId(cell.dataset.day, cell.dataset.session, null);
+                            renderSchedule();
+                            showScheduleFeedback(`Slot ${cell.dataset.day}, jam ke-${cell.dataset.session} dikosongkan.`);
+                        }
+
+                        return;
+                    }
+
+                    const openButton = event.target instanceof Element ? event.target.closest('[data-open-slot]') : null;
+
+                    if (!openButton || paletteItems.length === 0) {
+                        return;
+                    }
+
+                    pendingSlot = {
+                        day: openButton.dataset.day,
+                        session: openButton.dataset.session,
+                    };
+                    itemSelect.value = String(getItemId(pendingSlot.day, pendingSlot.session) ?? '');
+                    assignmentDialog.showModal();
+                });
+
+                assignmentDialog.addEventListener('close', () => {
+                    if (assignmentDialog.returnValue === 'assign' && pendingSlot) {
+                        const itemId = itemSelect.value;
+
+                        if (itemsById.has(itemId)) {
+                            setItemId(pendingSlot.day, pendingSlot.session, itemId);
+                            renderSchedule();
+                        }
+                    }
+
+                    pendingSlot = null;
+                });
+
+                scheduleForm.addEventListener('submit', () => {
+                    const entries = {};
+
+                    Object.entries(state).forEach(([day, sessions]) => {
+                        columnOrder.forEach((originalSession, index) => {
+                            const itemId = sessions[originalSession];
+
+                            if (itemId !== null && itemId !== '') {
+                                entries[day] ??= {};
+                                entries[day][String(index + 1)] = String(itemId);
+                            }
+                        });
+                    });
+
+                    const reorderedDurations = {};
+
+                    columnOrder.forEach((originalSession, index) => {
+                        const duration = durationForSession(originalSession);
+
+                        if (duration !== defaultDuration) {
+                            reorderedDurations[index + 1] = duration;
+                        }
+                    });
+
+                    entriesInput.value = JSON.stringify(entries);
+                    durationHiddenInput.value = JSON.stringify(reorderedDurations);
+                });
+
+                if ({{ Js::from($scheduleSettingsHasErrors) }}) {
+                    settingsDialog?.showModal();
+                }
+            })();
+        </script>
+    @endif
 
     <script>
         (() => {

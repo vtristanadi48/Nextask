@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GuruKelasMapel;
+use App\Models\JadwalPelajaran;
+use App\Models\Kelas;
+use App\Models\PengaturanJadwal;
 use App\Models\Semester;
 use App\Models\TahunAkademik;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,10 +17,13 @@ use Illuminate\View\View;
 
 class AdminAkademikController extends Controller
 {
+    private const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
     public function index(Request $request): View
     {
         $filters = $request->validate([
             'tab' => ['nullable', 'string', Rule::in(['tahun-akademik', 'jadwal-pelajaran'])],
+            'kelas_id' => ['nullable', 'integer', Rule::exists('kelas', 'id')],
         ]);
         Semester::activateNextIfCurrentPeriodEnded();
 
@@ -30,12 +38,14 @@ class AdminAkademikController extends Controller
         $activeSemester = $activeTahunAkademik?->semesters->first(
             fn (Semester $semester): bool => $semester->is_active,
         );
+        $scheduleData = $this->scheduleEditorData($filters);
 
         return view('admin.akademik', [
             'tab' => $filters['tab'] ?? 'tahun-akademik',
             'tahunAkademiks' => $tahunAkademiks,
             'activeTahunAkademik' => $activeTahunAkademik,
             'activeSemester' => $activeSemester,
+            ...$scheduleData,
         ]);
     }
 
@@ -145,5 +155,133 @@ class AdminAkademikController extends Controller
         return redirect()
             ->route('admin.akademik', ['tab' => 'tahun-akademik'])
             ->with('status', 'Tahun akademik berhasil dihapus.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private function scheduleEditorData(array $filters): array
+    {
+        $kelasOptions = Kelas::query()
+            ->with('jurusan')
+            ->orderBy('nama_kelas')
+            ->orderBy('id')
+            ->get();
+        $selectedKelas = $kelasOptions->firstWhere('id', (int) ($filters['kelas_id'] ?? 0))
+            ?? $kelasOptions->first();
+        $settings = $selectedKelas?->pengaturanJadwal ?? new PengaturanJadwal;
+        $assignmentRows = collect();
+        $scheduleRows = collect();
+
+        if (($filters['tab'] ?? 'tahun-akademik') === 'jadwal-pelajaran' && $selectedKelas !== null) {
+            $assignmentRows = GuruKelasMapel::query()
+                ->where(fn (Builder $query): Builder => $query
+                    ->where('kelas_id', $selectedKelas->getKey())
+                    ->orWhereNull('kelas_id'))
+                ->with(['mataPelajaran', 'guruProfile.user'])
+                ->orderBy('id')
+                ->get();
+            $scheduleRows = $selectedKelas->jadwalPelajarans()
+                ->with(['mataPelajaran', 'guruProfile.user'])
+                ->get()
+                ->filter(fn (JadwalPelajaran $jadwal): bool => in_array($jadwal->hari, $settings->hari_aktif, true)
+                    && $jadwal->sesi_ke <= $settings->jumlah_sesi)
+                ->values();
+        }
+
+        $assignmentByPair = $assignmentRows->keyBy(
+            fn (GuruKelasMapel $assignment): string => $assignment->mata_pelajaran_id.':'.$assignment->guru_profile_id,
+        );
+        $hoursByItem = $scheduleRows
+            ->map(function (JadwalPelajaran $jadwal) use ($assignmentByPair): ?string {
+                if ($jadwal->jenis === 'mapel') {
+                    $pair = $jadwal->mata_pelajaran_id.':'.($jadwal->guru_profile_id ?? 'null');
+                    $assignment = $assignmentByPair->get($pair);
+
+                    return $assignment ? 'mapel:'.$assignment->getKey() : null;
+                }
+
+                return array_key_exists($jadwal->jenis, JadwalPelajaran::ACTIVITIES)
+                    ? 'activity:'.$jadwal->jenis
+                    : null;
+            })
+            ->filter()
+            ->countBy();
+        $assignmentColors = [];
+        $paletteAssignments = $assignmentRows->values()->map(
+            function (GuruKelasMapel $assignment, int $index) use ($hoursByItem, &$assignmentColors): array {
+                $assignmentColors[$assignment->getKey()] = $index;
+
+                return [
+                    'id' => 'mapel:'.$assignment->getKey(),
+                    'jenis' => 'mapel',
+                    'kode' => $assignment->mataPelajaran?->kode_mapel ?? '—',
+                    'nama' => $assignment->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia',
+                    'keterangan' => $assignment->guruProfile?->user?->name ?? 'Guru belum tersedia',
+                    'jam_terpasang' => $hoursByItem->get('mapel:'.$assignment->getKey(), 0),
+                    'warna' => $index % 6,
+                ];
+            },
+        )->all();
+        $paletteActivities = collect(JadwalPelajaran::ACTIVITIES)
+            ->map(function (array $activity, string $key) use ($hoursByItem): array {
+                return [
+                    'id' => 'activity:'.$key,
+                    'jenis' => $key,
+                    'kode' => $activity['kode'],
+                    'nama' => $activity['nama'],
+                    'keterangan' => $activity['keterangan'],
+                    'jam_terpasang' => $hoursByItem->get('activity:'.$key, 0),
+                    'warna' => $activity['warna'],
+                ];
+            })
+            ->values()
+            ->all();
+
+        $scheduleGrid = [];
+        $initialGrid = [];
+
+        foreach ($scheduleRows as $jadwal) {
+            if ($jadwal->jenis === 'mapel') {
+                $pair = $jadwal->mata_pelajaran_id.':'.($jadwal->guru_profile_id ?? 'null');
+                $assignment = $assignmentByPair->get($pair);
+                $itemId = $assignment ? 'mapel:'.$assignment->getKey() : null;
+                $scheduleGrid[$jadwal->hari][$jadwal->sesi_ke] = [
+                    'item_id' => $itemId,
+                    'jenis' => 'mapel',
+                    'kode' => $jadwal->mataPelajaran?->kode_mapel ?? '—',
+                    'nama' => $jadwal->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia',
+                    'keterangan' => $jadwal->guruProfile?->user?->name ?? 'Guru belum tersedia',
+                    'warna' => $assignment ? ($assignmentColors[$assignment->getKey()] ?? 0) : 0,
+                ];
+            } else {
+                $activity = JadwalPelajaran::ACTIVITIES[$jadwal->jenis] ?? null;
+                $itemId = $activity ? 'activity:'.$jadwal->jenis : null;
+                $scheduleGrid[$jadwal->hari][$jadwal->sesi_ke] = [
+                    'item_id' => $itemId,
+                    'jenis' => $jadwal->jenis,
+                    'kode' => $activity['kode'] ?? 'KEGIATAN',
+                    'nama' => $jadwal->nama_kegiatan ?? $activity['nama'] ?? 'Kegiatan sekolah',
+                    'keterangan' => $activity['keterangan'] ?? 'Kegiatan sekolah',
+                    'warna' => $activity['warna'] ?? 1,
+                ];
+            }
+
+            $initialGrid[$jadwal->hari][$jadwal->sesi_ke] = $itemId;
+        }
+
+        return [
+            'kelasOptions' => $kelasOptions,
+            'selectedKelas' => $selectedKelas,
+            'scheduleSettings' => $settings,
+            'scheduleDays' => self::HARI,
+            'scheduleTimeRanges' => $settings->rentangSesi(),
+            'paletteAssignments' => $paletteAssignments,
+            'paletteActivities' => $paletteActivities,
+            'paletteItems' => [...$paletteAssignments, ...$paletteActivities],
+            'scheduleGrid' => $scheduleGrid,
+            'initialGrid' => $initialGrid,
+        ];
     }
 }

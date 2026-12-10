@@ -31,7 +31,7 @@ class AdminAkademikTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_sees_academic_years_and_schedule_placeholder_tabs(): void
+    public function test_admin_sees_academic_year_and_schedule_tabs(): void
     {
         $admin = User::factory()->withRole('admin')->create();
 
@@ -46,7 +46,10 @@ class AdminAkademikTest extends TestCase
 
         $this->get(route('admin.akademik', ['tab' => 'jadwal-pelajaran']))
             ->assertOk()
-            ->assertSee('Jadwal Pelajaran Segera Hadir');
+            ->assertDontSee('Penyusun Jadwal Pelajaran')
+            ->assertDontSee('data-schedule-kelas', false)
+            ->assertSee('Belum ada data kelas')
+            ->assertDontSee('Jadwal Pelajaran Segera Hadir');
     }
 
     public function test_active_academic_year_is_listed_before_newer_inactive_years(): void

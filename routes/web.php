@@ -4,9 +4,11 @@ use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AdminAdministrasiController;
 use App\Http\Controllers\AdminAkademikController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminJadwalPelajaranController;
 use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ForgotPasswordController;
+use App\Http\Controllers\SiswaJadwalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'))->name('home');
@@ -56,6 +58,13 @@ Route::middleware('auth')->group(function () {
                 ->name('administrasi.kelas.show');
             Route::get('/administrasi', [AdminAdministrasiController::class, 'index'])->name('administrasi');
             Route::get('/akademik', [AdminAkademikController::class, 'index'])->name('akademik');
+            Route::post('/akademik/jadwal/pengaturan', [AdminJadwalPelajaranController::class, 'storeSettings'])
+                ->name('akademik.jadwal.settings');
+            Route::put('/akademik/jadwal', [AdminJadwalPelajaranController::class, 'store'])
+                ->name('akademik.jadwal.store');
+            Route::get('/akademik/jadwal/{kelas}/cetak', [AdminJadwalPelajaranController::class, 'print'])
+                ->whereNumber('kelas')
+                ->name('akademik.jadwal.print');
             Route::post('/akademik/tahun-akademik', [AdminAkademikController::class, 'store'])
                 ->name('akademik.store');
             Route::post('/akademik/semester/{semester}/aktifkan', [AdminAkademikController::class, 'activateSemester'])
@@ -101,5 +110,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:siswa')
         ->group(function () {
             Route::view('/dashboard', 'siswa.dashboard')->name('dashboard');
+            Route::get('/jadwal', [SiswaJadwalController::class, 'index'])->name('jadwal');
+            Route::get('/jadwal/cetak', [SiswaJadwalController::class, 'print'])->name('jadwal.print');
         });
 });

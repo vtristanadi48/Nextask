@@ -24,4 +24,9 @@ class GuruProfile extends Model
     {
         return $this->hasMany(GuruKelasMapel::class);
     }
+
+    public function jadwalPelajarans(): HasMany
+    {
+        return $this->hasMany(JadwalPelajaran::class);
+    }
 }

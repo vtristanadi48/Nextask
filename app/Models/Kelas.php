@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['nama_kelas', 'tingkat', 'jurusan_id', 'wali_kelas_id'])]
 class Kelas extends Model
@@ -30,5 +31,15 @@ class Kelas extends Model
     public function guruKelasMapels(): HasMany
     {
         return $this->hasMany(GuruKelasMapel::class);
+    }
+
+    public function pengaturanJadwal(): HasOne
+    {
+        return $this->hasOne(PengaturanJadwal::class);
+    }
+
+    public function jadwalPelajarans(): HasMany
+    {
+        return $this->hasMany(JadwalPelajaran::class);
     }
 }
