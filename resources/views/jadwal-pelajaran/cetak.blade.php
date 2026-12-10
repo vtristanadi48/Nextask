@@ -7,7 +7,7 @@
         <style>
             @page {
                 size: A4 landscape;
-                margin: 12mm;
+                margin: 8mm;
             }
 
             * {
@@ -16,15 +16,15 @@
 
             body {
                 margin: 0;
-                color: #172033;
+                color: #111827;
                 font-family: Arial, sans-serif;
-                font-size: 10px;
+                font-size: 8pt;
             }
 
             .print-toolbar {
                 display: flex;
                 justify-content: flex-end;
-                margin-bottom: 16px;
+                margin-bottom: 12px;
             }
 
             .print-button {
@@ -39,92 +39,217 @@
             }
 
             .heading {
-                border-bottom: 2px solid #174fbc;
-                margin-bottom: 14px;
-                padding-bottom: 12px;
+                display: grid;
+                grid-template-columns: 1fr 2fr 1fr;
+                align-items: end;
+                gap: 8px;
+                margin-bottom: 8px;
+            }
+
+            .school-name {
+                font-size: 9pt;
+                font-weight: 700;
+            }
+
+            .heading-main {
+                text-align: center;
             }
 
             .heading h1 {
-                color: #174fbc;
-                font-size: 22px;
-                margin: 0 0 8px;
+                font-size: 17pt;
+                margin: 0 0 4px;
+            }
+
+            .school-subtitle {
+                font-size: 9pt;
+            }
+
+            .heading-side {
+                text-align: right;
             }
 
             .metadata {
+                border-bottom: 1px solid #111827;
                 display: flex;
                 flex-wrap: wrap;
-                gap: 8px 24px;
-                color: #475569;
-                font-size: 11px;
+                gap: 4px 16px;
+                margin-bottom: 8px;
+                padding-bottom: 6px;
+                font-size: 7pt;
             }
 
-            table {
+            .page-layout {
+                border-collapse: separate;
+                border-spacing: 0;
+                table-layout: fixed;
+                width: 100%;
+            }
+
+            .page-layout > tbody > tr > td {
+                border: 0;
+                padding: 0;
+                vertical-align: top;
+            }
+
+            .page-layout > tbody > tr > td:first-child {
+                padding-right: 3mm;
+            }
+
+            .schedule-grid,
+            .subject-summary {
                 border-collapse: collapse;
                 table-layout: fixed;
                 width: 100%;
             }
 
-            th,
-            td {
-                border: 1px solid #cbd5e1;
-                padding: 6px;
-                vertical-align: top;
+            .schedule-grid th,
+            .schedule-grid td,
+            .subject-summary th,
+            .subject-summary td {
+                border: 1px solid #222;
+                overflow-wrap: anywhere;
+                padding: 2px;
+                vertical-align: middle;
+                word-break: break-word;
             }
 
-            thead th {
-                background: #eaf2ff;
-                color: #174fbc;
+            .schedule-grid th {
+                font-weight: 700;
                 text-align: center;
             }
 
-            tbody th {
-                background: #f1f5f9;
-                text-align: left;
-                width: 90px;
+            .day-heading {
+                font-size: 7pt;
+                text-align: left !important;
             }
 
-            .time {
+            .session-heading {
+                height: 15mm;
+            }
+
+            .session-label {
                 display: block;
-                color: #64748b;
-                font-size: 9px;
-                font-weight: 400;
-                margin-top: 4px;
-                white-space: nowrap;
+                font-size: 7pt;
+                line-height: 1.15;
             }
 
-            .subject {
-                color: #174fbc;
-                font-size: 10px;
+            .time-range {
+                color: #374151;
+                display: block;
+                font-size: 6pt;
+                font-weight: 400;
+                line-height: 1.2;
+                margin-top: 2px;
+            }
+
+            .duration {
+                color: #6b7280;
+                display: block;
+                font-size: 5.5pt;
+                font-weight: 400;
+                margin-top: 1px;
+            }
+
+            .day-cell {
+                font-size: 7pt;
+                height: 29mm;
+                text-align: center;
+            }
+
+            .dismissal {
+                display: block;
+                font-size: 6pt;
+                font-weight: 400;
+                margin-top: 3px;
+                white-space: normal;
+            }
+
+            .subject-cell {
+                text-align: center;
+            }
+
+            .subject-name {
+                display: block;
+                font-size: 8pt;
                 font-weight: 700;
+                line-height: 1.2;
             }
 
             .teacher {
-                color: #475569;
                 display: block;
-                font-size: 9px;
-                margin-top: 4px;
+                font-size: 6.5pt;
+                font-weight: 400;
+                margin-top: 5px;
+                text-align: right;
             }
 
-            .activity {
-                background: #fff7ed;
-                border-radius: 4px;
-                color: #9a3412;
-                display: block;
+            .activity-cell {
+                font-size: 7pt;
                 font-weight: 700;
-                padding: 5px;
+                text-align: center;
             }
 
             .activity-detail {
-                color: #7c2d12;
                 display: block;
-                font-size: 9px;
+                font-size: 6pt;
                 font-weight: 400;
-                margin-top: 4px;
+                margin-top: 3px;
             }
 
-            .empty {
-                color: #94a3b8;
+            .break-cell {
+                background: #f3f4f6;
+                font-size: 7pt;
+                font-weight: 700;
                 text-align: center;
+                vertical-align: middle !important;
+            }
+
+            .break-label {
+                display: inline-block;
+                writing-mode: vertical-rl;
+                transform: rotate(180deg);
+            }
+
+            .outside-cell {
+                background: #f3f4f6;
+                color: #6b7280;
+                font-size: 6pt;
+                text-align: center;
+            }
+
+            .summary-heading {
+                font-size: 8pt;
+                text-align: left;
+            }
+
+            .subject-summary {
+                font-size: 7pt;
+            }
+
+            .subject-summary th {
+                text-align: left;
+            }
+
+            .subject-summary .count {
+                text-align: center;
+                width: 15%;
+            }
+
+            .empty-summary {
+                color: #6b7280;
+                text-align: center;
+            }
+
+            .weekly-total th,
+            .weekly-total td {
+                font-weight: 700;
+            }
+
+            .footer {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 5px;
+                font-size: 6pt;
             }
 
             @media print {
@@ -132,12 +257,14 @@
                     display: none;
                 }
 
-                thead {
-                    display: table-header-group;
+                .page-layout,
+                .schedule-grid,
+                .subject-summary {
+                    break-inside: avoid;
                 }
 
-                tr {
-                    break-inside: avoid;
+                thead {
+                    display: table-header-group;
                 }
             }
         </style>
@@ -149,58 +276,132 @@
 
         @if ($kelas)
             <header class="heading">
-                <h1>Jadwal Pelajaran {{ $kelas->nama_kelas }}</h1>
-                <div class="metadata">
-                    <span><strong>Jurusan:</strong> {{ $kelas->jurusan?->nama_jurusan ?? 'Belum diatur' }}</span>
-                    <span><strong>Wali kelas:</strong> {{ $kelas->waliKelas?->user?->name ?? 'Belum diatur' }}</span>
-                    <span><strong>Tahun akademik:</strong> {{ $activeSemester?->tahunAkademik?->nama_tahun ?? 'Belum aktif' }}</span>
-                    <span><strong>Semester:</strong> {{ $activeSemester?->nama ?? 'Belum aktif' }}</span>
+                <div class="school-name">{{ config('app.name') }}</div>
+                <div class="heading-main">
+                    <h1>Jadwal: {{ $kelas->nama_kelas }}</h1>
+                    <div class="school-subtitle">{{ config('app.name') }}</div>
+                </div>
+                <div class="heading-side">
+                    {{ $kelas->waliKelas?->user?->name ? 'Wali kelas: '.$kelas->waliKelas->user->name : '' }}
                 </div>
             </header>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>Hari</th>
-                        @foreach ($timeRanges as $sesi => $range)
-                            <th>
-                                Jam ke-{{ $sesi }}
-                                <span class="time">{{ $range['mulai'] }} - {{ $range['selesai'] }} · {{ $range['durasi'] }} menit</span>
-                            </th>
-                        @endforeach
-                    </tr>
-                </thead>
+            <div class="metadata">
+                <span><strong>Jurusan:</strong> {{ $kelas->jurusan?->nama_jurusan ?? 'Belum diatur' }}</span>
+                <span><strong>Tahun akademik:</strong> {{ $activeSemester?->tahunAkademik?->nama_tahun ?? 'Belum aktif' }}</span>
+                <span><strong>Semester:</strong> {{ $activeSemester?->nama ?? 'Belum aktif' }}</span>
+            </div>
+
+            <table class="page-layout">
+                <colgroup>
+                    <col style="width: 76%">
+                    <col style="width: 24%">
+                </colgroup>
                 <tbody>
-                    @foreach ($settings->hari_aktif as $hari)
-                        <tr>
-                            <th>{{ $hari }}</th>
-                            @foreach ($timeRanges as $sesi => $range)
-                                @php
-                                    $jadwal = $scheduleGrid->get($hari.':'.$sesi);
-                                @endphp
-                                <td>
-                                    @if ($jadwal)
-                                        @if ($jadwal->jenis === 'mapel')
-                                            <span class="subject">{{ $jadwal->mataPelajaran?->kode_mapel ?? '—' }} · {{ $jadwal->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia' }}</span>
-                                            <span class="teacher">{{ $jadwal->guruProfile?->user?->name ?? 'Guru belum tersedia' }}</span>
-                                        @else
+                    <tr>
+                        <td>
+                            <table class="schedule-grid">
+                                <colgroup>
+                                    <col style="width: 8%">
+                                    @foreach ($timeRanges as $range)
+                                        <col style="width: {{ 92 / max(count($timeRanges), 1) }}%">
+                                    @endforeach
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th class="day-heading">Hari</th>
+                                        @php
+                                            $lessonNumber = 0;
+                                        @endphp
+                                        @foreach ($timeRanges as $sesi => $range)
                                             @php
-                                                $activity = \App\Models\JadwalPelajaran::ACTIVITIES[$jadwal->jenis] ?? null;
+                                                $isBreakColumn = isset($printLayout['breakColumns'][$sesi]);
+                                                if (! $isBreakColumn) {
+                                                    $lessonNumber++;
+                                                }
                                             @endphp
-                                            <span class="activity">
-                                                {{ $activity['kode'] ?? 'KEGIATAN' }} · {{ $jadwal->nama_kegiatan ?? $activity['nama'] ?? 'Kegiatan sekolah' }}
-                                                <span class="activity-detail">{{ $activity['keterangan'] ?? 'Kegiatan sekolah' }}</span>
-                                            </span>
-                                        @endif
-                                    @else
-                                        <span class="empty">—</span>
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                    @endforeach
+                                            <th class="session-heading">
+                                                <span class="session-label">{{ $isBreakColumn ? $printLayout['breakColumns'][$sesi]['label'] : 'Jam ke-'.$lessonNumber }}</span>
+                                                <span class="time-range">{{ $range['mulai'] }} - {{ $range['selesai'] }}</span>
+                                                <span class="duration">({{ $range['durasi'] }} mnt)</span>
+                                            </th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($printLayout['rows'] as $row)
+                                        <tr>
+                                            <th class="day-cell">
+                                                {{ $row['hari'] }}
+                                                <span class="dismissal">Pulang {{ $row['pulang'] }}</span>
+                                            </th>
+                                            @foreach ($row['cells'] as $cell)
+                                                @if ($cell['type'] === 'break')
+                                                    <td class="break-cell" rowspan="{{ $cell['rowspan'] }}"><span class="break-label">{{ $cell['label'] }}</span></td>
+                                                @elseif ($cell['type'] === 'mapel')
+                                                    <td class="subject-cell" colspan="{{ $cell['span'] }}">
+                                                        <span class="subject-name">{{ $cell['jadwal']->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia' }}</span>
+                                                        <span class="teacher">{{ $cell['jadwal']->guruProfile?->user?->name ?? 'Guru belum tersedia' }}</span>
+                                                    </td>
+                                                @elseif ($cell['type'] === 'activity')
+                                                    @php
+                                                        $activity = \App\Models\JadwalPelajaran::ACTIVITIES[$cell['jadwal']->jenis] ?? null;
+                                                    @endphp
+                                                    <td class="activity-cell">
+                                                        {{ $cell['jadwal']->nama_kegiatan ?? $activity['nama'] ?? 'Kegiatan sekolah' }}
+                                                        @if ($activity)
+                                                            <span class="activity-detail">{{ $activity['keterangan'] }}</span>
+                                                        @endif
+                                                    </td>
+                                                @elseif ($cell['type'] === 'outside')
+                                                    <td class="outside-cell" colspan="{{ $cell['span'] }}">Di luar jadwal</td>
+                                                @else
+                                                    <td></td>
+                                                @endif
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </td>
+                        <td>
+                            <table class="subject-summary">
+                                <colgroup>
+                                    <col style="width: 85%">
+                                    <col style="width: 15%">
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th class="summary-heading">Mata Pelajaran</th>
+                                        <th class="count">Jml</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($printLayout['subjectSummary'] as $subject)
+                                        <tr>
+                                            <td>{{ $subject['nama'] }}</td>
+                                            <td class="count">{{ $subject['jumlah'] }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td class="empty-summary" colspan="2">Belum ada mapel terjadwal.</td>
+                                        </tr>
+                                    @endforelse
+                                    <tr class="weekly-total">
+                                        <th>Jam pelajaran/pekan</th>
+                                        <td class="count">{{ $printLayout['totalWeeklySessions'] }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
+
+            <footer class="footer">
+                <span>{{ $activeSemester?->tahunAkademik?->nama_tahun ?? '' }} · {{ $activeSemester?->nama ?? '' }}</span>
+                <span>Jadwal Pelajaran</span>
+            </footer>
         @else
             <p>Kelas belum ditetapkan.</p>
         @endif

@@ -16,8 +16,11 @@ class SiswaJadwalController extends Controller
 
     public function print(): View
     {
+        $scheduleData = $this->scheduleData();
+
         return view('jadwal-pelajaran.cetak', [
-            ...$this->scheduleData(),
+            ...$scheduleData,
+            'printLayout' => $scheduleData['settings']->layoutCetak($scheduleData['scheduleGrid']),
             'autoPrint' => true,
         ]);
     }

@@ -186,13 +186,24 @@ class AdminAkademikController extends Controller
                 ->with(['mataPelajaran', 'guruProfile.user'])
                 ->get()
                 ->filter(fn (JadwalPelajaran $jadwal): bool => in_array($jadwal->hari, $settings->hari_aktif, true)
-                    && $jadwal->sesi_ke <= $settings->jumlah_sesi)
+                    && $jadwal->sesi_ke <= $settings->jumlah_sesi
+                    && $jadwal->sesi_ke <= $settings->sesiTerakhirUntukHari($jadwal->hari))
                 ->values();
         }
 
-        $assignmentByPair = $assignmentRows->keyBy(
-            fn (GuruKelasMapel $assignment): string => $assignment->mata_pelajaran_id.':'.$assignment->guru_profile_id,
-        );
+        $assignmentByPair = collect();
+
+        foreach ($assignmentRows as $assignment) {
+            $pair = $assignment->mata_pelajaran_id.':'.$assignment->guru_profile_id;
+            $existingAssignment = $assignmentByPair->get($pair);
+
+            if ($existingAssignment === null
+                || $assignment->kelas_id !== null
+                || $existingAssignment->kelas_id === null) {
+                $assignmentByPair->put($pair, $assignment);
+            }
+        }
+
         $hoursByItem = $scheduleRows
             ->map(function (JadwalPelajaran $jadwal) use ($assignmentByPair): ?string {
                 if ($jadwal->jenis === 'mapel') {
@@ -209,10 +220,38 @@ class AdminAkademikController extends Controller
             ->filter()
             ->countBy();
         $assignmentColors = [];
-        $paletteAssignments = $assignmentRows->values()->map(
-            function (GuruKelasMapel $assignment, int $index) use ($hoursByItem, &$assignmentColors): array {
-                $assignmentColors[$assignment->getKey()] = $index;
+        foreach ($assignmentByPair->values() as $index => $assignment) {
+            $assignmentColors[$assignment->getKey()] = $index % 6;
+        }
 
+        $paletteAssignments = $assignmentByPair
+            ->filter(fn (GuruKelasMapel $assignment): bool => $assignment->kelas_id !== null)
+            ->values()
+            ->map(fn (GuruKelasMapel $assignment): array => [
+                'id' => 'mapel:'.$assignment->getKey(),
+                'jenis' => 'mapel',
+                'kode' => $assignment->mataPelajaran?->kode_mapel ?? '—',
+                'nama' => $assignment->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia',
+                'keterangan' => $assignment->guruProfile?->user?->name ?? 'Guru belum tersedia',
+                'jam_terpasang' => $hoursByItem->get('mapel:'.$assignment->getKey(), 0),
+                'warna' => $assignmentColors[$assignment->getKey()],
+            ])
+            ->all();
+        $legacyScheduleItems = $scheduleRows
+            ->map(function (JadwalPelajaran $jadwal) use ($assignmentByPair): ?GuruKelasMapel {
+                if ($jadwal->jenis !== 'mapel') {
+                    return null;
+                }
+
+                $pair = $jadwal->mata_pelajaran_id.':'.($jadwal->guru_profile_id ?? 'null');
+                $assignment = $assignmentByPair->get($pair);
+
+                return $assignment?->kelas_id === null ? $assignment : null;
+            })
+            ->filter()
+            ->unique('id')
+            ->values()
+            ->map(function (GuruKelasMapel $assignment) use ($hoursByItem, $assignmentColors): array {
                 return [
                     'id' => 'mapel:'.$assignment->getKey(),
                     'jenis' => 'mapel',
@@ -220,10 +259,11 @@ class AdminAkademikController extends Controller
                     'nama' => $assignment->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia',
                     'keterangan' => $assignment->guruProfile?->user?->name ?? 'Guru belum tersedia',
                     'jam_terpasang' => $hoursByItem->get('mapel:'.$assignment->getKey(), 0),
-                    'warna' => $index % 6,
+                    'warna' => $assignmentColors[$assignment->getKey()] ?? 0,
+                    'legacy' => true,
                 ];
-            },
-        )->all();
+            })
+            ->all();
         $paletteActivities = collect(JadwalPelajaran::ACTIVITIES)
             ->map(function (array $activity, string $key) use ($hoursByItem): array {
                 return [
@@ -250,6 +290,7 @@ class AdminAkademikController extends Controller
                 $scheduleGrid[$jadwal->hari][$jadwal->sesi_ke] = [
                     'item_id' => $itemId,
                     'jenis' => 'mapel',
+                    'legacy' => $assignment !== null && $assignment->kelas_id === null,
                     'kode' => $jadwal->mataPelajaran?->kode_mapel ?? '—',
                     'nama' => $jadwal->mataPelajaran?->nama_mapel ?? 'Mapel tidak tersedia',
                     'keterangan' => $jadwal->guruProfile?->user?->name ?? 'Guru belum tersedia',
@@ -280,6 +321,8 @@ class AdminAkademikController extends Controller
             'paletteAssignments' => $paletteAssignments,
             'paletteActivities' => $paletteActivities,
             'paletteItems' => [...$paletteAssignments, ...$paletteActivities],
+            'legacyScheduleItems' => $legacyScheduleItems,
+            'scheduleItems' => [...$paletteAssignments, ...$legacyScheduleItems, ...$paletteActivities],
             'scheduleGrid' => $scheduleGrid,
             'initialGrid' => $initialGrid,
         ];

@@ -8,6 +8,7 @@ use App\Models\JadwalPelajaran;
 use App\Models\Jurusan;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
+use App\Models\PengaturanJadwal;
 use App\Models\Semester;
 use App\Models\SiswaProfile;
 use App\Models\TahunAkademik;
@@ -34,6 +35,14 @@ class SiswaJadwalTest extends TestCase
             'user_id' => $student->getKey(),
             'nisn' => '1234567890',
             'kelas_id' => $kelas->getKey(),
+        ]);
+        PengaturanJadwal::query()->create([
+            'kelas_id' => $kelas->getKey(),
+            'jam_mulai' => '07:30:00',
+            'durasi_menit' => 45,
+            'jumlah_sesi' => 3,
+            'hari_aktif' => ['Senin', 'Selasa'],
+            'sesi_terakhir_per_hari' => ['Senin' => 2, 'Selasa' => 1],
         ]);
         [$guruProfile, $mataPelajaran] = $this->createTeacherAndSubject();
         GuruKelasMapel::query()->create([
@@ -71,6 +80,9 @@ class SiswaJadwalTest extends TestCase
             ->assertSee('Matematika')
             ->assertSee('Guru Jadwal')
             ->assertSee('Istirahat')
+            ->assertSee('Pulang 09:00')
+            ->assertSee('Pulang 08:15')
+            ->assertSee('Di luar jadwal')
             ->assertSee('2026/2027')
             ->assertSee(route('siswa.jadwal.print'));
 
@@ -80,7 +92,10 @@ class SiswaJadwalTest extends TestCase
             ->assertSee('size: A4 landscape')
             ->assertSee('window.print()')
             ->assertSee('Matematika')
-            ->assertSee('Istirahat');
+            ->assertSee('Istirahat')
+            ->assertSee('Pulang 09:00')
+            ->assertSee('Pulang 08:15')
+            ->assertSee('Di luar jadwal');
     }
 
     public function test_student_without_a_class_sees_a_helpful_empty_state(): void
@@ -96,6 +111,64 @@ class SiswaJadwalTest extends TestCase
             ->assertOk()
             ->assertSee('Kelas belum ditetapkan')
             ->assertDontSee('Download PDF');
+    }
+
+    public function test_print_view_merges_consecutive_subjects_and_shared_breaks_and_summarizes_weekly_sessions(): void
+    {
+        $kelas = $this->createClass();
+        $student = User::factory()->withRole('siswa')->create();
+        SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '0987654321',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+        PengaturanJadwal::query()->create([
+            'kelas_id' => $kelas->getKey(),
+            'jam_mulai' => '07:10:00',
+            'durasi_menit' => 45,
+            'jumlah_sesi' => 4,
+            'hari_aktif' => ['Senin', 'Selasa'],
+            'durasi_per_sesi' => [3 => 20],
+        ]);
+        [$guruProfile, $mataPelajaran] = $this->createTeacherAndSubject();
+
+        foreach (['Senin', 'Selasa'] as $hari) {
+            foreach ([1, 2, 4] as $sesi) {
+                JadwalPelajaran::query()->create([
+                    'kelas_id' => $kelas->getKey(),
+                    'hari' => $hari,
+                    'sesi_ke' => $sesi,
+                    'jenis' => 'mapel',
+                    'jam_mulai' => $sesi === 1 ? '07:10:00' : ($sesi === 2 ? '07:55:00' : '09:00:00'),
+                    'jam_selesai' => $sesi === 1 ? '07:55:00' : ($sesi === 2 ? '08:40:00' : '09:45:00'),
+                    'mata_pelajaran_id' => $mataPelajaran->getKey(),
+                    'guru_profile_id' => $guruProfile->getKey(),
+                ]);
+            }
+
+            JadwalPelajaran::query()->create([
+                'kelas_id' => $kelas->getKey(),
+                'hari' => $hari,
+                'sesi_ke' => 3,
+                'jenis' => 'istirahat',
+                'nama_kegiatan' => 'Istirahat',
+                'jam_mulai' => '08:40:00',
+                'jam_selesai' => '09:00:00',
+            ]);
+        }
+
+        $this->actingAs($student)
+            ->get(route('siswa.jadwal.print'))
+            ->assertOk()
+            ->assertSee('07:10 - 07:55')
+            ->assertSee('08:40 - 09:00')
+            ->assertSee('ISTIRAHAT 1')
+            ->assertSee('rowspan="2"', false)
+            ->assertSee('colspan="2"', false)
+            ->assertSee('Matematika')
+            ->assertSee('Guru Jadwal')
+            ->assertSee('Jam pelajaran/pekan')
+            ->assertSee('class="count">6</td>', false);
     }
 
     public function test_only_students_can_open_their_schedule(): void

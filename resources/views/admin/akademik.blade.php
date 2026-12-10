@@ -13,8 +13,16 @@
         ];
         $addFormHasErrors = $errors->hasAny($addFields);
         $dateFormHasErrors = $errors->hasAny(['tanggal_mulai', 'tanggal_selesai']);
-        $scheduleSettingsHasErrors = $errors->hasAny(['jam_mulai', 'durasi_menit', 'durasi_per_sesi', 'jumlah_sesi', 'hari_aktif'])
-            || collect($errors->keys())->contains(fn (string $key): bool => str_starts_with($key, 'durasi_per_sesi.'));
+        $scheduleSettingsHasErrors = $errors->hasAny([
+            'jam_mulai',
+            'durasi_menit',
+            'durasi_per_sesi',
+            'jumlah_sesi',
+            'sesi_terakhir_per_hari',
+            'hari_aktif',
+            'apply_to_all',
+        ]) || collect($errors->keys())->contains(fn (string $key): bool => str_starts_with($key, 'durasi_per_sesi.')
+            || str_starts_with($key, 'sesi_terakhir_per_hari.'));
         $semesterDateUrl = route('admin.akademik.semester.dates', ['semester' => '__SEMESTER__']);
         $paletteColors = [
             'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
@@ -25,6 +33,10 @@
             'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-200',
         ];
         $selectedScheduleDays = old('hari_aktif', $scheduleSettings->hari_aktif);
+        $selectedMaximumSessions = (int) old('jumlah_sesi', $scheduleSettings->jumlah_sesi);
+        $daySessionLimits = collect($scheduleSettings->hari_aktif)
+            ->mapWithKeys(fn (string $hari): array => [$hari => $scheduleSettings->sesiTerakhirUntukHari($hari)])
+            ->all();
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -113,7 +125,7 @@
                             @if ($kelasOptions->count() > 1)
                                 <button class="grid size-9 shrink-0 place-items-center rounded-lg border border-blue-200 bg-white text-lg font-bold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" type="button" aria-label="Gulir tab kelas ke kiri" data-class-tab-scroll="-1">‹</button>
                             @endif
-                            <div class="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto border-b border-blue-200 scroll-smooth whitespace-nowrap" data-class-tabs>
+                            <div class="class-tabs-scrollbar-hidden flex min-w-0 flex-1 items-end gap-1 overflow-x-auto border-b border-blue-200 scroll-smooth whitespace-nowrap" data-class-tabs>
                                 @foreach ($kelasOptions as $kelasOption)
                                     <a class="{{ $selectedKelas->is($kelasOption) ? 'border-blue-700 bg-white text-blue-700' : 'border-transparent text-slate-500 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700' }} shrink-0 rounded-t-lg border-x border-t border-b-2 px-4 py-2.5 text-sm font-semibold transition"
                                         href="{{ route('admin.akademik', ['tab' => 'jadwal-pelajaran', 'kelas_id' => $kelasOption->getKey()]) }}"
@@ -188,9 +200,14 @@
                             <header class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <h3 class="font-bold text-slate-900 dark:text-slate-100" id="schedule-grid-heading">Jadwal Mingguan</h3>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Gunakan “Jeda semua hari” untuk mengisi kolom istirahat sekaligus. Klik rentang jam di header untuk mengatur durasi khusus.</p>
                                 </div>
                                 <div class="flex shrink-0 gap-2">
-                                    <button class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50" type="button" data-reset-schedule>Reset Jadwal</button>
+                                    <form method="POST" action="{{ route('admin.akademik.jadwal.reset') }}" data-confirm="Reset seluruh jadwal yang sudah tersimpan untuk kelas {{ $selectedKelas->nama_kelas }}? Tindakan ini tidak dapat dibatalkan.">
+                                        @csrf
+                                        <input type="hidden" name="kelas_id" value="{{ $selectedKelas->getKey() }}">
+                                        <button class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50" type="submit">Reset Jadwal</button>
+                                    </form>
                                     <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit" form="schedule-grid-form">Simpan Jadwal</button>
                                 </div>
                             </header>
@@ -211,6 +228,7 @@
                                                             <span class="block font-bold" data-session-number>Jam ke-{{ $sesi }}</span>
                                                             <span class="block whitespace-nowrap text-[10px] font-medium text-slate-500" data-session-range>{{ $range['mulai'] }} - {{ $range['selesai'] }} · {{ $range['durasi'] }} menit</span>
                                                         </button>
+                                                        <button class="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900" type="button" data-apply-break-column="{{ $sesi }}" aria-label="Isi kolom ke-{{ $sesi }} dengan istirahat untuk semua hari aktif">Jeda semua hari</button>
                                                     </th>
                                                 @endforeach
                                             </tr>
@@ -218,20 +236,26 @@
                                         <tbody>
                                             @foreach ($scheduleSettings->hari_aktif as $hari)
                                                 <tr>
-                                                    <th class="rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>{{ $hari }}</th>
+                                                    <th class="rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" data-fixed-schedule-column>
+                                                        <span class="block">{{ $hari }}</span>
+                                                        <span class="mt-1 block whitespace-nowrap text-[10px] font-medium text-slate-500" data-day-dismissal="{{ $hari }}" data-last-session="{{ $scheduleSettings->sesiTerakhirUntukHari($hari) }}">Pulang {{ $scheduleTimeRanges[$scheduleSettings->sesiTerakhirUntukHari($hari)]['selesai'] }}</span>
+                                                    </th>
                                                     @foreach ($scheduleTimeRanges as $sesi => $range)
                                                         @php
-                                                            $slot = $scheduleGrid[$hari][$sesi] ?? null;
+                                                            $slotAvailable = $sesi <= $scheduleSettings->sesiTerakhirUntukHari($hari);
+                                                            $slot = $slotAvailable ? ($scheduleGrid[$hari][$sesi] ?? null) : null;
                                                             $slotColor = $slot['warna'] ?? 0;
                                                         @endphp
                                                         <td class="min-w-24 rounded-lg bg-slate-50 p-1 align-top dark:bg-slate-800/60" data-schedule-column data-session="{{ $sesi }}">
-                                                            <div class="relative min-h-24" data-schedule-cell data-day="{{ $hari }}" data-session="{{ $sesi }}" data-item-id="{{ $slot['item_id'] ?? '' }}" draggable="{{ $slot && $slot['item_id'] ? 'true' : 'false' }}">
-                                                                <button class="flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border p-2 text-left transition {{ $slot ? 'border-solid '.$paletteColors[$slotColor] : 'border-dashed border-slate-300 bg-white text-slate-400 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200' }}" type="button" data-open-slot data-day="{{ $hari }}" data-session="{{ $sesi }}">
-                                                                    <span data-slot-content class="{{ $slot ? 'w-full rounded-md border p-1.5 '.$paletteColors[$slotColor] : '' }}">
+                                                            <div class="relative min-h-24" data-schedule-cell data-day="{{ $hari }}" data-day-session-limit="{{ $scheduleSettings->sesiTerakhirUntukHari($hari) }}" data-session="{{ $sesi }}" data-item-id="{{ $slot['item_id'] ?? '' }}" data-legacy-schedule-item="{{ ($slot['legacy'] ?? false) ? 'true' : 'false' }}" draggable="{{ $slot && $slot['item_id'] && ! ($slot['legacy'] ?? false) ? 'true' : 'false' }}">
+                                                                <button class="flex min-h-24 w-full flex-col {{ $slot ? 'items-start text-left' : 'items-center text-center' }} justify-center gap-1 rounded-lg border p-2 transition {{ $slot ? 'border-solid '.$paletteColors[$slotColor] : ($slotAvailable ? 'border-dashed border-slate-300 bg-white text-slate-400 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200' : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500') }}" type="button" data-open-slot data-day="{{ $hari }}" data-session="{{ $sesi }}" @disabled(! $slotAvailable)>
+                                                                    <span data-slot-content class="{{ $slot ? 'w-full rounded-md border p-1.5 '.$paletteColors[$slotColor] : 'w-full text-center text-[11px] text-slate-400' }}">
                                                                         @if ($slot)
                                                                             <span class="block text-xs font-bold leading-tight" data-slot-subject>{{ $slot['nama'] }}</span>
-                                                                        @else
+                                                                        @elseif ($slotAvailable)
                                                                             <span data-slot-empty class="text-[11px]">+ Pilih isi slot</span>
+                                                                        @else
+                                                                            <span class="text-[11px]">Di luar jadwal</span>
                                                                         @endif
                                                                     </span>
                                                                 </button>
@@ -260,9 +284,14 @@
                                 <button class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" type="button" data-close-schedule-dialog aria-label="Tutup">×</button>
                             </header>
                             <div class="flex flex-col gap-4 overflow-y-auto p-5">
+                                <p class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                                    Pengaturan waktu dapat diterapkan ke semua kelas tanpa menyalin atau menghapus mata pelajaran dan kegiatan pada jadwal.
+                                </p>
+                                @error('apply_to_all')<p class="text-xs font-medium text-rose-700">{{ $message }}</p>@enderror
                                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
                                     Jam Mulai Pelajaran Pertama
                                     <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="time" name="jam_mulai" value="{{ old('jam_mulai', substr($scheduleSettings->jam_mulai, 0, 5)) }}" required>
+                                    <span class="text-xs font-normal text-slate-500 dark:text-slate-400">Sesuaikan dengan kelas, misalnya 07:10.</span>
                                     @error('jam_mulai')<span class="text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
                                 </label>
                                 <div class="grid gap-3 sm:grid-cols-2">
@@ -272,11 +301,31 @@
                                         @error('durasi_menit')<span class="text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
                                     </label>
                                     <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
-                                        Jumlah Sesi per Hari
-                                        <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="number" name="jumlah_sesi" min="1" max="12" value="{{ old('jumlah_sesi', $scheduleSettings->jumlah_sesi) }}" required>
+                                        Maksimum Kolom per Hari
+                                        <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal text-slate-800 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" type="number" name="jumlah_sesi" min="1" max="16" value="{{ old('jumlah_sesi', $scheduleSettings->jumlah_sesi) }}" required data-maximum-sessions>
                                         @error('jumlah_sesi')<span class="text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
                                     </label>
                                 </div>
+                                <fieldset>
+                                    <legend class="text-sm font-semibold text-slate-700">Sesi terakhir per hari</legend>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-500">Tentukan kolom terakhir untuk setiap hari. Kolom setelahnya tidak dapat diisi dan waktu pulang mengikuti akhir sesi tersebut.</p>
+                                    <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                                        @foreach ($scheduleDays as $hari)
+                                            <label class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-200" data-day-session-setting="{{ $hari }}" @if (! in_array($hari, $selectedScheduleDays, true)) hidden @endif>
+                                                <span>{{ $hari }}</span>
+                                                <select class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" name="sesi_terakhir_per_hari[{{ $hari }}]" data-day-last-session="{{ $hari }}">
+                                                    @for ($sesi = 1; $sesi <= 16; $sesi++)
+                                                        <option value="{{ $sesi }}" @selected((int) old('sesi_terakhir_per_hari.'.$hari, $scheduleSettings->sesiTerakhirUntukHari($hari)) === $sesi) @disabled($sesi > $selectedMaximumSessions)>Sesi {{ $sesi }}</option>
+                                                    @endfor
+                                                </select>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('sesi_terakhir_per_hari')<span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                    @foreach ($scheduleDays as $hari)
+                                        @error('sesi_terakhir_per_hari.'.$hari)<span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
+                                    @endforeach
+                                </fieldset>
                                 <fieldset>
                                     <legend class="text-sm font-semibold text-slate-700">Durasi khusus</legend>
                                     <p class="mt-1 text-xs leading-relaxed text-slate-500">Klik header kolom jam pada tabel untuk mengatur durasi kolom tersebut. Durasi mengikuti kolom saat kolom dipindahkan, dan berlaku untuk semua hari.</p>
@@ -295,9 +344,12 @@
                                     @error('hari_aktif.*')<span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>@enderror
                                 </fieldset>
                             </div>
-                            <footer class="flex justify-end gap-2 border-t border-slate-100 px-5 py-4">
+                            <footer class="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                                 <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-schedule-dialog>Batal</button>
-                                <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Pengaturan</button>
+                                <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                                    <button class="rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200 dark:hover:bg-blue-950" type="submit" name="apply_to_all" value="1" data-apply-time-settings-to-all>Terapkan ke Semua Kelas</button>
+                                    <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Pengaturan</button>
+                                </div>
                             </footer>
                         </form>
                     </dialog>
@@ -335,6 +387,9 @@
                                     <option value="">Pilih isi slot</option>
                                     @foreach ($paletteItems as $item)
                                         <option value="{{ $item['id'] }}">{{ $item['nama'] }}</option>
+                                    @endforeach
+                                    @foreach ($legacyScheduleItems as $item)
+                                        <option value="{{ $item['id'] }}" disabled>{{ $item['nama'] }} (penugasan lama)</option>
                                     @endforeach
                                 </select>
                             </label>
@@ -622,14 +677,61 @@
                 const grid = document.querySelector('[data-schedule-grid]');
                 const scheduleForm = document.querySelector('[data-schedule-form]');
                 const entriesInput = document.querySelector('[data-schedule-entries]');
+                const settingsForm = settingsDialog?.querySelector('form');
+
+                settingsForm?.addEventListener('submit', (event) => {
+                    if (event.submitter instanceof HTMLButtonElement
+                        && event.submitter.matches('[data-apply-time-settings-to-all]')
+                        && !window.confirm('Terapkan pengaturan waktu ini ke semua kelas? Mata pelajaran dan kegiatan tetap pada slotnya. Proses dibatalkan jika jadwal kelas mana pun menjadi tidak valid atau guru mengalami bentrok.')) {
+                        event.preventDefault();
+                    }
+                });
+
+                const maximumSessionsInput = settingsForm?.querySelector('[data-maximum-sessions]');
+                const activeDayToggles = new Map(
+                    [...(settingsForm?.querySelectorAll('input[name="hari_aktif[]"]') ?? [])]
+                        .map((checkbox) => [checkbox.value, checkbox]),
+                );
+                const daySessionSettingLabels = settingsForm?.querySelectorAll('[data-day-session-setting]') ?? [];
+
+                const updateDaySessionSettings = () => {
+                    const maximumSessions = Math.min(16, Math.max(1, Number(maximumSessionsInput?.value) || 16));
+
+                    daySessionSettingLabels.forEach((label) => {
+                        const day = label.dataset.daySessionSetting;
+                        const dayToggle = activeDayToggles.get(day);
+                        const dayInput = label.querySelector('select');
+                        const isDayActive = Boolean(dayToggle?.checked);
+
+                        label.hidden = !isDayActive;
+
+                        if (!(dayInput instanceof HTMLSelectElement)) {
+                            return;
+                        }
+
+                        dayInput.disabled = !isDayActive;
+                        [...dayInput.options].forEach((option) => {
+                            option.disabled = Number(option.value) > maximumSessions;
+                        });
+
+                        if (Number(dayInput.value) > maximumSessions) {
+                            dayInput.value = String(maximumSessions);
+                        }
+                    });
+                };
+
+                maximumSessionsInput?.addEventListener('input', updateDaySessionSettings);
+                activeDayToggles.forEach((checkbox) => checkbox.addEventListener('change', updateDaySessionSettings));
+                updateDaySessionSettings();
+
                 const paletteItems = {{ Js::from($paletteItems) }};
+                const scheduleItems = {{ Js::from($scheduleItems) }};
                 const state = {{ Js::from($initialGrid) }};
-                const itemsById = new Map(paletteItems.map((item) => [item.id, item]));
+                const daySessionLimits = {{ Js::from($daySessionLimits) }};
+                const itemsById = new Map(scheduleItems.map((item) => [item.id, item]));
                 const scheduleStart = {{ Js::from(substr($scheduleSettings->jam_mulai, 0, 5)) }};
                 const defaultDuration = {{ Js::from((int) $scheduleSettings->durasi_menit) }};
                 const durationOverrides = Object.assign({}, {{ Js::from($scheduleSettings->durasi_per_sesi ?? []) }});
-                const initialState = JSON.parse(JSON.stringify(state));
-                const initialDurationOverrides = JSON.parse(JSON.stringify(durationOverrides));
                 const feedback = document.querySelector('[data-schedule-feedback]');
                 const colors = [
                     'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200',
@@ -669,9 +771,13 @@
 
                 let columnOrder = [...grid.querySelectorAll('[data-session-header]')]
                     .map((header) => header.dataset.session);
-                const initialColumnOrder = [...columnOrder];
 
                 const getItemId = (day, session) => state[day]?.[session] ?? null;
+                const isSessionAvailable = (day, session) => {
+                    const position = columnOrder.indexOf(String(session)) + 1;
+
+                    return position > 0 && position <= Number(daySessionLimits[day] ?? columnOrder.length);
+                };
 
                 const setItemId = (day, session, itemId) => {
                     state[day] ??= {};
@@ -711,15 +817,30 @@
                         return;
                     }
 
+                    cell.dataset.legacyScheduleItem = String(Boolean(item?.legacy));
+
+                    if (!isSessionAvailable(day, session)) {
+                        cell.dataset.itemId = '';
+                        cell.draggable = false;
+                        openButton.disabled = true;
+                        clearButton.hidden = true;
+                        content.className = 'w-full text-center text-[11px] text-slate-400';
+                        content.textContent = 'Di luar jadwal';
+                        openButton.className = 'flex min-h-24 w-full cursor-not-allowed flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-100 p-2 text-center text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500';
+
+                        return;
+                    }
+
+                    openButton.disabled = false;
                     cell.dataset.itemId = item ? item.id : '';
-                    cell.draggable = Boolean(item);
+                    cell.draggable = Boolean(item) && !item.legacy;
                     clearButton.hidden = !item;
                     content.replaceChildren();
 
                     if (!item) {
                         content.className = 'w-full text-center text-[11px] text-slate-400';
-                        content.textContent = '+ Klik / seret ke sini';
-                        openButton.className = 'flex min-h-24 w-full flex-col items-start justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white p-2 text-left text-slate-400 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200';
+                        content.textContent = '+ Pilih isi slot';
+                        openButton.className = 'flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white p-2 text-center text-slate-400 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:hover:text-blue-200';
                         return;
                     }
 
@@ -760,6 +881,7 @@
                         const duration = durationForSession(session);
                         const range = header?.querySelector('[data-session-range]');
                         const label = header?.querySelector('[data-session-number]');
+                        const applyBreakButton = header?.querySelector('[data-apply-break-column]');
 
                         if (range) {
                             range.textContent = `${minutesToClock(startMinutes)} - ${minutesToClock(startMinutes + duration)} · ${duration} menit`;
@@ -769,7 +891,20 @@
                             label.textContent = `Jam ke-${index + 1}`;
                         }
 
+                        if (applyBreakButton) {
+                            applyBreakButton.setAttribute('aria-label', `Isi kolom ke-${index + 1} dengan istirahat untuk semua hari aktif`);
+                        }
+
                         startMinutes += duration;
+                    });
+
+                    document.querySelectorAll('[data-day-dismissal]').forEach((label) => {
+                        const lastSession = Number(label.dataset.lastSession);
+                        const dismissalMinutes = columnOrder
+                            .slice(0, lastSession)
+                            .reduce((total, session) => total + durationForSession(session), clockToMinutes(scheduleStart));
+
+                        label.textContent = `Pulang ${minutesToClock(dismissalMinutes)}`;
                     });
                 };
 
@@ -778,46 +913,6 @@
                         feedback.textContent = message;
                     }
                 };
-
-                document.querySelector('[data-reset-schedule]')?.addEventListener('click', () => {
-                    if (!window.confirm('Reset semua perubahan jadwal yang belum disimpan?')) {
-                        return;
-                    }
-
-                    Object.keys(state).forEach((day) => delete state[day]);
-                    Object.assign(state, JSON.parse(JSON.stringify(initialState)));
-
-                    Object.keys(durationOverrides).forEach((session) => delete durationOverrides[session]);
-                    Object.assign(durationOverrides, JSON.parse(JSON.stringify(initialDurationOverrides)));
-
-                    columnOrder = [...initialColumnOrder];
-
-                    const headerRow = grid.tHead?.rows[0];
-                    const headerBySession = new Map(
-                        [...grid.querySelectorAll('[data-session-header]')]
-                            .map((header) => [header.dataset.session, header]),
-                    );
-
-                    if (headerRow) {
-                        const fragment = document.createDocumentFragment();
-                        columnOrder.forEach((session) => fragment.append(headerBySession.get(session)));
-                        headerRow.append(fragment);
-                    }
-
-                    grid.querySelectorAll('tbody tr').forEach((row) => {
-                        const cellsBySession = new Map(
-                            [...row.querySelectorAll('[data-schedule-column]')]
-                                .map((column) => [column.dataset.session, column]),
-                        );
-                        const fragment = document.createDocumentFragment();
-                        columnOrder.forEach((session) => fragment.append(cellsBySession.get(session)));
-                        row.append(fragment);
-                    });
-
-                    renderSchedule();
-                    renderColumnTimes();
-                    showScheduleFeedback('Perubahan jadwal berhasil direset.');
-                });
 
                 const moveColumn = (sourceSession, targetSession, insertAfter) => {
                     if (sourceSession === targetSession) {
@@ -832,6 +927,35 @@
                     }
 
                     reorderedColumns.splice(targetIndex + (insertAfter ? 1 : 0), 0, sourceSession);
+
+                    const legacyScheduleWouldMove = Object.entries(state).some(([, sessions]) => (
+                        Object.entries(sessions).some(([session, itemId]) => (
+                            itemsById.get(String(itemId))?.legacy
+                            && columnOrder.indexOf(session) !== reorderedColumns.indexOf(session)
+                        ))
+                    ));
+
+                    if (legacyScheduleWouldMove) {
+                        showScheduleFeedback('Jadwal lama tidak dapat dipindahkan sebelum mapel dan guru ditugaskan ke kelas melalui Administrasi Kelas.');
+
+                        return;
+                    }
+
+                    const assignmentWouldMovePastDayEnd = Object.entries(state).some(([day, sessions]) => (
+                        reorderedColumns.some((session, index) => (
+                            index + 1 > Number(daySessionLimits[day] ?? reorderedColumns.length)
+                            && sessions[session] !== undefined
+                            && sessions[session] !== null
+                            && sessions[session] !== ''
+                        ))
+                    ));
+
+                    if (assignmentWouldMovePastDayEnd) {
+                        showScheduleFeedback('Kolom tidak dapat dipindahkan karena jadwal hari tersebut akan melewati sesi terakhir.');
+
+                        return;
+                    }
+
                     columnOrder = reorderedColumns;
 
                     const headerRow = grid.tHead?.rows[0];
@@ -856,6 +980,7 @@
                         row.append(fragment);
                     });
 
+                    renderSchedule();
                     renderColumnTimes();
                     showScheduleFeedback('Kolom dan seluruh isinya dipindahkan. Klik “Simpan Jadwal” untuk menyimpan perubahan.');
                 };
@@ -906,7 +1031,8 @@
 
                 const assignToFirstEmptySlot = (itemId) => {
                     const emptyCell = [...grid.querySelectorAll('[data-schedule-cell]')]
-                        .find((cell) => !getItemId(cell.dataset.day, cell.dataset.session));
+                        .find((cell) => isSessionAvailable(cell.dataset.day, cell.dataset.session)
+                            && !getItemId(cell.dataset.day, cell.dataset.session));
 
                     if (!emptyCell) {
                         showScheduleFeedback('Semua slot jadwal sudah terisi. Kosongkan satu slot terlebih dahulu.');
@@ -1015,7 +1141,7 @@
                         clearColumnDropTargets();
                         header.style.outline = '2px solid #2563eb';
                         header.style.outlineOffset = '-2px';
-                    } else if (cell) {
+                    } else if (cell && isSessionAvailable(cell.dataset.day, cell.dataset.session)) {
                         event.preventDefault();
                     }
                 });
@@ -1055,7 +1181,7 @@
 
                     const cell = event.target instanceof Element ? event.target.closest('[data-schedule-cell]') : null;
 
-                    if (!cell || !event.dataTransfer) {
+                    if (!cell || !event.dataTransfer || !isSessionAvailable(cell.dataset.day, cell.dataset.session)) {
                         return;
                     }
 
@@ -1089,6 +1215,32 @@
                 });
 
                 grid.addEventListener('click', (event) => {
+                    const applyBreakButton = event.target instanceof Element
+                        ? event.target.closest('[data-apply-break-column]')
+                        : null;
+
+                    if (applyBreakButton) {
+                        const session = applyBreakButton.dataset.applyBreakColumn;
+                        const columnNumber = columnOrder.indexOf(String(session)) + 1;
+                        const affectedDays = Object.keys(daySessionLimits)
+                            .filter((day) => isSessionAvailable(day, session));
+
+                        if (affectedDays.length === 0) {
+                            showScheduleFeedback('Kolom ini tidak termasuk jadwal aktif pada hari mana pun.');
+                            return;
+                        }
+
+                        if (!window.confirm('Isi kolom ini dengan istirahat pada semua hari yang memiliki sesi tersebut? Isi yang sudah ada di kolom ini akan diganti.')) {
+                            return;
+                        }
+
+                        affectedDays.forEach((day) => setItemId(day, session, 'activity:istirahat'));
+                        renderSchedule();
+                        showScheduleFeedback(`Kolom ke-${columnNumber} diisi istirahat untuk ${affectedDays.length} hari. Klik “Simpan Jadwal” untuk menyimpan perubahan.`);
+
+                        return;
+                    }
+
                     const durationButton = event.target instanceof Element
                         ? event.target.closest('[data-edit-session-duration]')
                         : null;
@@ -1118,7 +1270,10 @@
 
                     const openButton = event.target instanceof Element ? event.target.closest('[data-open-slot]') : null;
 
-                    if (!openButton || paletteItems.length === 0) {
+                    if (!openButton
+                        || openButton.disabled
+                        || paletteItems.length === 0
+                        || !isSessionAvailable(openButton.dataset.day, openButton.dataset.session)) {
                         return;
                     }
 
@@ -1150,7 +1305,7 @@
                         columnOrder.forEach((originalSession, index) => {
                             const itemId = sessions[originalSession];
 
-                            if (itemId !== null && itemId !== '') {
+                            if (itemId !== null && itemId !== '' && isSessionAvailable(day, originalSession)) {
                                 entries[day] ??= {};
                                 entries[day][String(index + 1)] = String(itemId);
                             }

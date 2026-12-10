@@ -66,13 +66,19 @@
                         <tbody>
                             @foreach ($settings->hari_aktif as $hari)
                                 <tr>
-                                    <th class="sticky left-0 z-10 rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{{ $hari }}</th>
+                                    <th class="sticky left-0 z-10 rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                        <span class="block">{{ $hari }}</span>
+                                        <span class="mt-1 block whitespace-nowrap text-[10px] font-medium text-slate-500">Pulang {{ $timeRanges[$settings->sesiTerakhirUntukHari($hari)]['selesai'] }}</span>
+                                    </th>
                                     @foreach ($timeRanges as $sesi => $range)
                                         @php
-                                            $jadwal = $scheduleGrid->get($hari.':'.$sesi);
+                                            $slotAvailable = $sesi <= $settings->sesiTerakhirUntukHari($hari);
+                                            $jadwal = $slotAvailable ? $scheduleGrid->get($hari.':'.$sesi) : null;
                                         @endphp
                                         <td class="min-w-24 rounded-lg bg-slate-50 p-1 align-top dark:bg-slate-800/60">
-                                            @if ($jadwal)
+                                            @if (! $slotAvailable)
+                                                <div class="grid min-h-24 place-items-center rounded-lg border border-slate-200 bg-slate-100 text-[11px] text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500">Di luar jadwal</div>
+                                            @elseif ($jadwal)
                                                 @if ($jadwal->jenis === 'mapel')
                                                     <div class="flex min-h-24 flex-col justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 p-2 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100">
                                                         <span class="text-[10px] font-bold">{{ $jadwal->mataPelajaran?->kode_mapel ?? '—' }}</span>

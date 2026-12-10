@@ -62,6 +62,8 @@ Route::middleware('auth')->group(function () {
                 ->name('akademik.jadwal.settings');
             Route::put('/akademik/jadwal', [AdminJadwalPelajaranController::class, 'store'])
                 ->name('akademik.jadwal.store');
+            Route::post('/akademik/jadwal/reset', [AdminJadwalPelajaranController::class, 'reset'])
+                ->name('akademik.jadwal.reset');
             Route::get('/akademik/jadwal/{kelas}/cetak', [AdminJadwalPelajaranController::class, 'print'])
                 ->whereNumber('kelas')
                 ->name('akademik.jadwal.print');

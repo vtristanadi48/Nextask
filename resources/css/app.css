@@ -10,6 +10,15 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+.class-tabs-scrollbar-hidden {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.class-tabs-scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+}
+
 .login-page {
     min-height: 100vh;
     padding: 32px;
