@@ -164,7 +164,6 @@
                         </p>
                     </div>
                 </section>
-
                 <section class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="class-students-title">
                     <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex flex-col gap-1">
@@ -305,6 +304,17 @@
                 </header>
                 <div class="flex flex-col gap-3 overflow-y-auto px-5 py-5 sm:px-6">
                     <p class="text-sm text-slate-500">Pilih mata pelajaran yang ditugaskan, lalu pilih satu guru pengajarnya. Jika hanya ada satu guru, pilihannya otomatis digunakan.</p>
+                    <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                        Cari mata pelajaran
+                        <input
+                            class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                            type="search"
+                            placeholder="Contoh: Matematika"
+                            autocomplete="off"
+                            data-search-subject
+                        >
+                    </label>
+                    <p class="hidden text-sm text-slate-500" data-subject-no-results>Mata pelajaran tidak ditemukan.</p>
                     @foreach ($subjectOptions as $subjectOption)
                         @php
                             $subject = $subjectOption['subject'];
@@ -312,7 +322,13 @@
                             $subjectIsSelected = in_array($subjectId, $selectedSubjectIds, true);
                             $selectedTeacherId = old('guru_profile_ids.'.$subjectId, $subjectOption['selected_teacher_id']);
                         @endphp
-                        <section class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200" data-subject-row aria-labelledby="subject-title-{{ $subject->getKey() }}">
+                        <section
+                            class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200"
+                            data-subject-row
+                            data-subject-name="{{ strtolower($subject->nama_mapel) }}"
+                            data-subject-code="{{ strtolower($subject->kode_mapel) }}"
+                            aria-labelledby="subject-title-{{ $subject->getKey() }}"
+                        >
                             <header class="flex items-start gap-3">
                                 <input
                                     class="mt-1 size-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500"
@@ -400,6 +416,29 @@
 
             document.querySelector('[data-open-student-modal]')?.addEventListener('click', () => studentDialog?.showModal());
             document.querySelector('[data-open-subject-modal]')?.addEventListener('click', () => subjectDialog?.showModal());
+
+            const subjectSearch = document.querySelector('[data-search-subject]');
+
+            subjectSearch?.addEventListener('input', () => {
+                const keyword = subjectSearch.value.trim().toLowerCase();
+                let visibleCount = 0;
+
+                document.querySelectorAll('[data-subject-row]').forEach((row) => {
+                    const name = row.dataset.subjectName ?? '';
+                    const code = row.dataset.subjectCode ?? '';
+                    const isVisible = keyword === '' || name.includes(keyword) || code.includes(keyword);
+                    row.hidden = !isVisible;
+
+                    if (isVisible) {
+                        visibleCount++;
+                    }
+                });
+
+                const noResults = document.querySelector('[data-subject-no-results]');
+                if (noResults) {
+                    noResults.hidden = keyword === '' || visibleCount > 0;
+                }
+            });
 
             document.querySelectorAll('[data-close-dialog]').forEach((button) => {
                 button.addEventListener('click', () => button.closest('dialog')?.close());
