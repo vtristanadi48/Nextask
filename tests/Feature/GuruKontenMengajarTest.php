@@ -308,7 +308,7 @@ class GuruKontenMengajarTest extends TestCase
         ]);
     }
 
-    public function test_teacher_content_text_is_escaped_when_rendered(): void
+    public function test_teacher_content_text_is_safely_rendered(): void
     {
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
         $unsafeText = '<script>alert(1)</script>';
@@ -363,12 +363,38 @@ class GuruKontenMengajarTest extends TestCase
                 ->get(route('guru.konten-mengajar', ['tab' => $tab]))
                 ->assertOk();
 
-            if ($tab !== 'tugas') {
+            if (! in_array($tab, ['materi', 'tugas'], true)) {
                 $response->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
             }
 
             $response->assertDontSee($unsafeText, false);
         }
+    }
+
+    public function test_material_description_rich_text_is_formatted_and_unsafe_markup_is_removed(): void
+    {
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        MateriAjar::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'judul' => 'Materi dengan format',
+            'deskripsi' => "### Judul deskripsi\n\n**Materi tebal**\n\nbaris pertama\nbaris kedua\n\n- Langkah satu\n- Langkah dua\n\n[tautan aman](https://example.com) [tautan berbahaya](javascript:alert(1))\n\n<script>alert(1)</script>",
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar', ['tab' => 'materi']))
+            ->assertOk()
+            ->assertSee('data-rich-text-editor', false)
+            ->assertSee('data-rich-text-input', false)
+            ->assertSee('aria-label="Format deskripsi"', false)
+            ->assertSee('<h3>Judul deskripsi</h3>', false)
+            ->assertSee('<strong>Materi tebal</strong>', false)
+            ->assertSee('<p>baris pertama<br>baris kedua</p>', false)
+            ->assertSee('<ul>', false)
+            ->assertSee('<a href="https://example.com">tautan aman</a>', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('href="javascript:', false);
     }
 
     public function test_task_instruction_markdown_is_formatted_and_unsafe_markup_is_removed(): void
@@ -387,7 +413,7 @@ class GuruKontenMengajarTest extends TestCase
         $this->actingAs($teacher)
             ->get(route('guru.konten-mengajar', ['tab' => 'tugas']))
             ->assertOk()
-            ->assertSee('data-instruction-editor', false)
+            ->assertSee('data-rich-text-editor', false)
             ->assertSee('aria-label="Format instruksi"', false)
             ->assertSee('<strong>Instruksi tebal</strong>', false)
             ->assertSee('<em>miring</em>', false)

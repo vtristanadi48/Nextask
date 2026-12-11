@@ -24,11 +24,11 @@
             default => [],
         };
         $assignmentLabel = fn ($kelas, $mapel): string => $kelas.' · '.$mapel;
-        $renderTaskInstruction = static function (string $instruction): string {
+        $renderRichText = static function (string $content): string {
             return str_replace(
                 ['<del>', '</del>'],
                 ['<u>', '</u>'],
-                \Illuminate\Support\Str::markdown($instruction, [
+                \Illuminate\Support\Str::markdown($content, [
                     'html_input' => 'strip',
                     'allow_unsafe_links' => false,
                     'renderer' => ['soft_break' => '<br>'],
@@ -36,7 +36,9 @@
             );
         };
         $oldTaskInstruction = old('instruksi', '');
-        $initialTaskInstructionHtml = $renderTaskInstruction(is_string($oldTaskInstruction) ? $oldTaskInstruction : '');
+        $initialTaskInstructionHtml = $renderRichText(is_string($oldTaskInstruction) ? $oldTaskInstruction : '');
+        $oldMaterialDescription = old('deskripsi', '');
+        $initialMaterialDescriptionHtml = $renderRichText(is_string($oldMaterialDescription) ? $oldMaterialDescription : '');
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -153,7 +155,9 @@
                                 </div>
                                 <h3 class="text-base font-bold text-slate-900">{{ $material->judul }}</h3>
                                 @if ($material->deskripsi)
-                                    <p class="text-sm leading-relaxed text-slate-600">{{ $material->deskripsi }}</p>
+                                    <div class="text-sm leading-relaxed text-slate-600 [&_h3]:mt-2 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
+                                        {!! $renderRichText($material->deskripsi) !!}
+                                    </div>
                                 @endif
                                 @if ($material->semester)
                                     <p class="text-xs text-slate-500">{{ $material->semester->tahunAkademik->nama_tahun }} · {{ $material->semester->nama }}</p>
@@ -182,6 +186,7 @@
                                     data-mapel="{{ $material->mata_pelajaran_id }}"
                                     data-judul="{{ $material->judul }}"
                                     data-deskripsi="{{ $material->deskripsi }}"
+                                    data-rich-text-html="{{ $renderRichText($material->deskripsi ?? '') }}"
                                     data-tautan="{{ $material->tautan_video }}"
                                 >Edit</button>
                                 <form method="POST" action="{{ route('guru.konten-mengajar.materi.destroy', ['materiAjar' => $material, ...$filterQuery]) }}" onsubmit="return confirm('Hapus materi ini?')">
@@ -231,9 +236,33 @@
                                     @endforeach
                                 </select>
                             </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Deskripsi
-                                <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="deskripsi" rows="3">{{ old('deskripsi') }}</textarea>
-                            </label>
+                            <div class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                                <span>Deskripsi</span>
+                                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+                                    <div class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2" role="toolbar" aria-label="Format deskripsi" data-rich-text-toolbar>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Paragraf" title="Paragraf" data-rich-text-command="formatBlock" data-rich-text-value="P">¶</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Judul 3" title="Judul 3" data-rich-text-command="formatBlock" data-rich-text-value="H3">H3</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tebal" title="Tebal" data-rich-text-command="bold">B</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs italic text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Miring" title="Miring" data-rich-text-command="italic">I</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs text-slate-600 underline transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Garis bawah" title="Garis bawah" data-rich-text-command="underline">U</button>
+                                        <span class="mx-1 h-5 border-l border-slate-200" aria-hidden="true"></span>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar berpoin" title="Daftar berpoin" data-rich-text-command="insertUnorderedList">• Daftar</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar bernomor" title="Daftar bernomor" data-rich-text-command="insertOrderedList">1. Daftar</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tambahkan tautan" title="Tambahkan tautan" data-rich-text-command="createLink">Link</button>
+                                    </div>
+                                    <div class="rich-text-editor min-h-32 p-3.5 font-normal leading-relaxed text-slate-700 outline-none [&_h3]:text-base [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+                                        contenteditable="true"
+                                        role="textbox"
+                                        aria-label="Deskripsi materi"
+                                        aria-multiline="true"
+                                        spellcheck="true"
+                                        data-rich-text-editor
+                                        data-initial-html="{{ $initialMaterialDescriptionHtml }}"
+                                        data-placeholder="Tulis deskripsi materi dengan paragraf, daftar, atau penekanan teks..."
+                                    ></div>
+                                </div>
+                                <textarea class="hidden" name="deskripsi" data-rich-text-input>{{ old('deskripsi') }}</textarea>
+                            </div>
                             <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Upload File
                                 <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="file" name="file" accept=".pdf,.ppt,.pptx,.docx">
                                 <span class="text-xs font-normal text-slate-500">Kosongkan saat edit untuk mempertahankan file sebelumnya.</span>
@@ -272,7 +301,7 @@
                 <div class="flex flex-col gap-4 p-5 sm:p-6">
                     @forelse ($currentTasks as $task)
                         @php
-                            $taskInstructionHtml = $renderTaskInstruction($task->instruksi);
+                            $taskInstructionHtml = $renderRichText($task->instruksi);
                         @endphp
                         <article class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-start sm:justify-between">
                             <div class="flex flex-col gap-2">
@@ -304,7 +333,7 @@
                                     data-kelas="{{ $task->kelas_id }}"
                                     data-mapel="{{ $task->mata_pelajaran_id }}"
                                     data-judul="{{ $task->judul }}"
-                                    data-instruksi-html="{{ $taskInstructionHtml }}"
+                                    data-rich-text-html="{{ $taskInstructionHtml }}"
                                     data-tenggat="{{ $task->tenggat_waktu->format('Y-m-d\TH:i') }}"
                                     data-anggota="{{ $task->jumlah_anggota_kelompok }}"
                                 >Edit</button>
@@ -358,16 +387,16 @@
                             <div class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
                                 <span>Instruksi</span>
                                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
-                                    <div class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2" role="toolbar" aria-label="Format instruksi" data-instruction-toolbar>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Paragraf" title="Paragraf" data-instruction-command="formatBlock" data-instruction-value="P">¶</button>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Judul 3" title="Judul 3" data-instruction-command="formatBlock" data-instruction-value="H3">H3</button>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tebal" title="Tebal" data-instruction-command="bold">B</button>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs italic text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Miring" title="Miring" data-instruction-command="italic">I</button>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs text-slate-600 underline transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Garis bawah" title="Garis bawah" data-instruction-command="underline">U</button>
+                                    <div class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2" role="toolbar" aria-label="Format instruksi" data-rich-text-toolbar>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Paragraf" title="Paragraf" data-rich-text-command="formatBlock" data-rich-text-value="P">¶</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Judul 3" title="Judul 3" data-rich-text-command="formatBlock" data-rich-text-value="H3">H3</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tebal" title="Tebal" data-rich-text-command="bold">B</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs italic text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Miring" title="Miring" data-rich-text-command="italic">I</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs text-slate-600 underline transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Garis bawah" title="Garis bawah" data-rich-text-command="underline">U</button>
                                         <span class="mx-1 h-5 border-l border-slate-200" aria-hidden="true"></span>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar berpoin" title="Daftar berpoin" data-instruction-command="insertUnorderedList">• Daftar</button>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar bernomor" title="Daftar bernomor" data-instruction-command="insertOrderedList">1. Daftar</button>
-                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tambahkan tautan" title="Tambahkan tautan" data-instruction-command="createLink">Link</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar berpoin" title="Daftar berpoin" data-rich-text-command="insertUnorderedList">• Daftar</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar bernomor" title="Daftar bernomor" data-rich-text-command="insertOrderedList">1. Daftar</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tambahkan tautan" title="Tambahkan tautan" data-rich-text-command="createLink">Link</button>
                                     </div>
                                     <div class="rich-text-editor min-h-32 p-3.5 font-normal leading-relaxed text-slate-700 outline-none [&_h3]:text-base [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
                                         contenteditable="true"
@@ -376,13 +405,14 @@
                                         aria-multiline="true"
                                         aria-required="true"
                                         spellcheck="true"
-                                        data-instruction-editor
+                                        data-rich-text-editor
+                                        data-rich-text-required="true"
                                         data-initial-html="{{ $initialTaskInstructionHtml }}"
                                         data-placeholder="Tulis instruksi dengan paragraf, daftar, atau penekanan teks..."
                                     ></div>
                                 </div>
-                                <textarea class="hidden" name="instruksi" data-instruction-input>{{ old('instruksi') }}</textarea>
-                                <p class="hidden text-xs font-normal text-rose-600" data-instruction-error>Instruksi wajib diisi.</p>
+                                <textarea class="hidden" name="instruksi" data-rich-text-input>{{ old('instruksi') }}</textarea>
+                                <p class="hidden text-xs font-normal text-rose-600" data-rich-text-error>Instruksi wajib diisi.</p>
                             </div>
                             @if ($isGroupTask)
                                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Maksimal Anggota per Kelompok
@@ -718,22 +748,22 @@
                 const titleField = contentDialog?.querySelector('[data-dialog-title]');
                 const classField = contentForm?.elements.namedItem('kelas_id');
                 const subjectField = contentForm?.elements.namedItem('mata_pelajaran_id');
-                const instructionEditor = contentForm?.querySelector('[data-instruction-editor]');
-                const instructionInput = contentForm?.querySelector('[data-instruction-input]');
-                const instructionToolbar = contentForm?.querySelector('[data-instruction-toolbar]');
-                const instructionError = contentForm?.querySelector('[data-instruction-error]');
+                const richTextEditor = contentForm?.querySelector('[data-rich-text-editor]');
+                const richTextInput = contentForm?.querySelector('[data-rich-text-input]');
+                const richTextToolbar = contentForm?.querySelector('[data-rich-text-toolbar]');
+                const richTextError = contentForm?.querySelector('[data-rich-text-error]');
 
-                if (instructionEditor && instructionInput && instructionToolbar) {
-                    const escapeInstructionText = (text) => text.replace(/([\\`*_{}\[\]()#+\-.!|<>~+])/g, '\\$1');
-                    const serializeInstructionNode = (node) => {
+                if (richTextEditor && richTextInput && richTextToolbar) {
+                    const escapeRichTextText = (text) => text.replace(/([\\`*_{}\[\]()#+\-.!|<>~+])/g, '\\$1');
+                    const serializeRichTextNode = (node) => {
                         if (node.nodeType === Node.TEXT_NODE) {
-                            return escapeInstructionText(node.nodeValue || '');
+                            return escapeRichTextText(node.nodeValue || '');
                         }
                         if (node.nodeType !== Node.ELEMENT_NODE) {
                             return '';
                         }
 
-                        const children = Array.from(node.childNodes, serializeInstructionNode).join('');
+                        const children = Array.from(node.childNodes, serializeRichTextNode).join('');
                         switch (node.tagName) {
                             case 'P':
                             case 'DIV':
@@ -758,7 +788,7 @@
                                     .map((item) => {
                                         itemNumber += 1;
                                         const prefix = node.tagName === 'UL' ? '- ' : `${itemNumber}. `;
-                                        const content = Array.from(item.childNodes, serializeInstructionNode).join('').trim();
+                                        const content = Array.from(item.childNodes, serializeRichTextNode).join('').trim();
                                         return `${prefix}${content}\n`;
                                     });
                                 return items.length ? `${items.join('')}\n` : '';
@@ -777,7 +807,7 @@
                                 if (!['http:', 'https:', 'mailto:'].includes(safeUrl.protocol)) {
                                     return children;
                                 }
-                                const label = children.trim() || escapeInstructionText(safeUrl.href);
+                                const label = children.trim() || escapeRichTextText(safeUrl.href);
                                 const destination = safeUrl.href.replace(/[()\\]/g, '\\$&');
                                 return `[${label}](${destination})`;
                             }
@@ -785,26 +815,26 @@
                                 return children;
                         }
                     };
-                    const syncInstructionInput = () => {
-                        instructionInput.value = serializeInstructionNode(instructionEditor).trim();
+                    const syncRichTextInput = () => {
+                        richTextInput.value = serializeRichTextNode(richTextEditor).trim();
                     };
 
-                    instructionEditor.innerHTML = instructionEditor.dataset.initialHtml || '';
-                    instructionToolbar.addEventListener('mousedown', (event) => {
+                    richTextEditor.innerHTML = richTextEditor.dataset.initialHtml || '';
+                    richTextToolbar.addEventListener('mousedown', (event) => {
                         if (event.target instanceof Element && event.target.closest('button')) {
                             event.preventDefault();
                         }
                     });
-                    instructionToolbar.addEventListener('click', (event) => {
+                    richTextToolbar.addEventListener('click', (event) => {
                         const button = event.target instanceof Element
-                            ? event.target.closest('[data-instruction-command]')
+                            ? event.target.closest('[data-rich-text-command]')
                             : null;
                         if (!button) {
                             return;
                         }
 
-                        const command = button.dataset.instructionCommand;
-                        let value = button.dataset.instructionValue || null;
+                        const command = button.dataset.richTextCommand;
+                        let value = button.dataset.richTextValue || null;
                         if (command === 'createLink') {
                             value = window.prompt('Masukkan URL tautan:');
                             if (!value) {
@@ -813,26 +843,26 @@
                         }
 
                         document.execCommand(command, false, value);
-                        instructionEditor.focus();
-                        instructionEditor.dispatchEvent(new Event('input', { bubbles: true }));
+                        richTextEditor.focus();
+                        richTextEditor.dispatchEvent(new Event('input', { bubbles: true }));
                     });
-                    instructionEditor.addEventListener('input', () => {
-                        instructionEditor.removeAttribute('aria-invalid');
-                        instructionError?.classList.add('hidden');
+                    richTextEditor.addEventListener('input', () => {
+                        richTextEditor.removeAttribute('aria-invalid');
+                        richTextError?.classList.add('hidden');
                     });
-                    instructionEditor.addEventListener('click', (event) => {
+                    richTextEditor.addEventListener('click', (event) => {
                         const link = event.target instanceof Element ? event.target.closest('a') : null;
                         if (link) {
                             event.preventDefault();
                         }
                     });
                     contentForm.addEventListener('submit', (event) => {
-                        syncInstructionInput();
-                        if (!instructionEditor.textContent.trim()) {
+                        syncRichTextInput();
+                        if (richTextEditor.dataset.richTextRequired === 'true' && !richTextEditor.textContent.trim()) {
                             event.preventDefault();
-                            instructionEditor.setAttribute('aria-invalid', 'true');
-                            instructionError?.classList.remove('hidden');
-                            instructionEditor.focus();
+                            richTextEditor.setAttribute('aria-invalid', 'true');
+                            richTextError?.classList.remove('hidden');
+                            richTextEditor.focus();
                         }
                     });
                 }
@@ -855,11 +885,11 @@
                     classField.addEventListener('change', () => filterSubjectOptions(true));
                     document.querySelector('[data-open-content]')?.addEventListener('click', () => {
                         contentForm.reset();
-                        if (instructionEditor && instructionInput) {
-                            instructionEditor.replaceChildren();
-                            instructionInput.value = '';
-                            instructionError?.classList.add('hidden');
-                            instructionEditor.removeAttribute('aria-invalid');
+                        if (richTextEditor && richTextInput) {
+                            richTextEditor.replaceChildren();
+                            richTextInput.value = '';
+                            richTextError?.classList.add('hidden');
+                            richTextEditor.removeAttribute('aria-invalid');
                         }
                         contentForm.action = contentForm.dataset.storeUrl;
                         methodField.disabled = true;
@@ -877,11 +907,11 @@
                             classField.value = button.dataset.kelas;
                             filterSubjectOptions(false);
                             subjectField.value = button.dataset.mapel;
-                            if (instructionEditor && instructionInput) {
-                                instructionEditor.innerHTML = button.dataset.instruksiHtml || '';
-                                instructionInput.value = '';
-                                instructionError?.classList.add('hidden');
-                                instructionEditor.removeAttribute('aria-invalid');
+                            if (richTextEditor && richTextInput) {
+                                richTextEditor.innerHTML = button.dataset.richTextHtml || '';
+                                richTextInput.value = '';
+                                richTextError?.classList.add('hidden');
+                                richTextEditor.removeAttribute('aria-invalid');
                             }
                             Object.entries({
                                 judul: button.dataset.judul,
