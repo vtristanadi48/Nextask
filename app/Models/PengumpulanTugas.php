@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'tugas_pelajaran_id',
@@ -35,5 +36,10 @@ class PengumpulanTugas extends Model
     public function siswaProfile(): BelongsTo
     {
         return $this->belongsTo(SiswaProfile::class);
+    }
+
+    public function anggota(): HasMany
+    {
+        return $this->hasMany(PengumpulanTugasAnggota::class);
     }
 }

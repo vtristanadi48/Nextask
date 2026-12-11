@@ -278,6 +278,22 @@ Table pengumpulan_tugas {
   Note: 'Pengumpulan jawaban tugas siswa beserta nilai dan umpan balik guru'
 }
 
+Table pengumpulan_tugas_anggota {
+  id bigint [pk, increment]
+  pengumpulan_tugas_id bigint [not null]
+  tugas_pelajaran_id bigint [not null]
+  siswa_profile_id bigint [not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (tugas_pelajaran_id, siswa_profile_id) [unique, name: 'pengumpulan_tugas_anggota_task_student_unique']
+    (pengumpulan_tugas_id, siswa_profile_id) [unique, name: 'pengumpulan_tugas_anggota_submission_student_unique']
+  }
+
+  Note: 'Anggota kelas yang menjadi bagian dari satu pengumpulan tugas kelompok'
+}
+
 Table evaluasis {
   id bigint [pk, increment]
   guru_profile_id bigint [not null]
@@ -402,6 +418,9 @@ Ref: tugas_pelajarans.semester_id > semesters.id [delete: set null]
 
 Ref: pengumpulan_tugas.tugas_pelajaran_id > tugas_pelajarans.id [delete: cascade]
 Ref: pengumpulan_tugas.siswa_profile_id > siswa_profiles.id [delete: cascade]
+Ref: pengumpulan_tugas_anggota.pengumpulan_tugas_id > pengumpulan_tugas.id [delete: cascade]
+Ref: pengumpulan_tugas_anggota.tugas_pelajaran_id > tugas_pelajarans.id [delete: cascade]
+Ref: pengumpulan_tugas_anggota.siswa_profile_id > siswa_profiles.id [delete: cascade]
 
 Ref: evaluasis.guru_profile_id > guru_profiles.id [delete: cascade]
 Ref: evaluasis.kelas_id > kelas.id [delete: cascade]

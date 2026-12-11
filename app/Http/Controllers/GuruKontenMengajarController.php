@@ -111,7 +111,7 @@ class GuruKontenMengajarController extends Controller
                                 ->when(isset($baseFilters['mata_pelajaran_id']), fn (Builder $taskQuery): Builder => $taskQuery->where('mata_pelajaran_id', $baseFilters['mata_pelajaran_id']))
                                 ->when($selectedTaskId !== null, fn (Builder $taskQuery): Builder => $taskQuery->whereKey($selectedTaskId));
                         })
-                        ->with(['tugasPelajaran', 'siswaProfile.user'])
+                        ->with(['tugasPelajaran', 'siswaProfile.user', 'anggota.siswaProfile.user'])
                         ->orderByDesc('waktu_kumpul')
                         ->orderByDesc('id')
                         ->paginate(20)

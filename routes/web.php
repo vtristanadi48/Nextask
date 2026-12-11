@@ -10,6 +10,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\GuruKontenMengajarController;
 use App\Http\Controllers\SiswaJadwalController;
+use App\Http\Controllers\SiswaPembelajaranController;
+use App\Http\Controllers\SiswaUjianController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'))->name('home');
@@ -163,6 +165,31 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:siswa')
         ->group(function () {
             Route::view('/dashboard', 'siswa.dashboard')->name('dashboard');
+            Route::get('/pembelajaran', [SiswaPembelajaranController::class, 'index'])->name('pembelajaran');
+            Route::get('/pembelajaran/materi/{materiAjar}/unduh', [SiswaPembelajaranController::class, 'downloadMaterial'])
+                ->whereNumber('materiAjar')
+                ->name('pembelajaran.materi.download');
+            Route::get('/pembelajaran/tugas/{tugasPelajaran}/lampiran', [SiswaPembelajaranController::class, 'downloadTaskAttachment'])
+                ->whereNumber('tugasPelajaran')
+                ->name('pembelajaran.tugas.attachment');
+            Route::post('/pembelajaran/tugas/{tugasPelajaran}/pengumpulan', [SiswaPembelajaranController::class, 'submitTask'])
+                ->whereNumber('tugasPelajaran')
+                ->name('pembelajaran.tugas.submit');
+            Route::get('/pembelajaran/ujian/{evaluasi}/kerjakan', [SiswaUjianController::class, 'show'])
+                ->whereNumber('evaluasi')
+                ->name('ujian.kerjakan');
+            Route::patch('/pembelajaran/ujian/{evaluasi}/jawaban', [SiswaUjianController::class, 'autosave'])
+                ->whereNumber('evaluasi')
+                ->name('ujian.autosave');
+            Route::post('/pembelajaran/ujian/{evaluasi}/pindah-tab', [SiswaUjianController::class, 'tabSwitch'])
+                ->whereNumber('evaluasi')
+                ->name('ujian.tab-switch');
+            Route::post('/pembelajaran/ujian/{evaluasi}/kumpulkan', [SiswaUjianController::class, 'submit'])
+                ->whereNumber('evaluasi')
+                ->name('ujian.submit');
+            Route::get('/pembelajaran/ujian/{evaluasi}/hasil', [SiswaUjianController::class, 'result'])
+                ->whereNumber('evaluasi')
+                ->name('ujian.hasil');
             Route::get('/jadwal', [SiswaJadwalController::class, 'index'])->name('jadwal');
             Route::get('/jadwal/cetak', [SiswaJadwalController::class, 'print'])->name('jadwal.print');
         });

@@ -26,7 +26,7 @@
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
             ['label' => 'Jadwal Pelajaran', 'icon' => 'calendar', 'route' => 'siswa.jadwal'],
             ['label' => 'Tahun Ajaran', 'icon' => 'calendar', 'route' => null],
-            ['label' => 'Tugas', 'icon' => 'tasks', 'route' => null],
+            ['label' => 'Materi & Tugas', 'icon' => 'tasks', 'route' => 'siswa.pembelajaran'],
             ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => null],
         ],

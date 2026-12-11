@@ -598,7 +598,14 @@
                         <tbody class="divide-y divide-slate-100">
                             @forelse ($submissions as $submission)
                                 <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-800">{{ $submission->siswaProfile->user->name }}</td>
+                                    <td class="px-5 py-4 font-semibold text-slate-800">
+                                        {{ $submission->siswaProfile->user->name }}
+                                        @if ($submission->tugasPelajaran->jenis === 'kelompok')
+                                            <span class="mt-1 block text-xs font-normal text-slate-500">
+                                                Anggota: {{ $submission->anggota->map(fn ($member) => $member->siswaProfile?->user?->name)->filter()->join(', ') ?: $submission->siswaProfile->user->name }}
+                                            </span>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-4 text-slate-600">{{ $submission->siswaProfile->nisn }}</td>
                                     <td class="px-4 py-4 text-slate-600">
                                         <span class="block font-medium text-slate-800">{{ $submission->tugasPelajaran->judul }}</span>

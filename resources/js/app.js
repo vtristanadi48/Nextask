@@ -473,3 +473,225 @@ if (dashboardDropdowns.length > 0) {
         openDropdown?.toggle.focus();
     });
 }
+
+const examForm = document.querySelector('[data-exam-form]');
+
+if (examForm instanceof HTMLFormElement) {
+    const timer = document.querySelector('[data-exam-timer]');
+    const saveStatus = document.querySelector('[data-exam-save-status]');
+    const tabWarning = document.querySelector('[data-exam-tab-warning]');
+    const deadline = Number(examForm.dataset.deadline) * 1000;
+    let saveTimeout;
+    let savePromise;
+    let saveAgain = false;
+    let autoSubmissionPending = false;
+    let submitting = false;
+
+    const setSaveStatus = (message, isError = false) => {
+        if (!(saveStatus instanceof HTMLElement)) {
+            return;
+        }
+
+        saveStatus.textContent = message;
+        saveStatus.classList.toggle('text-rose-700', isError);
+        saveStatus.classList.toggle('dark:text-rose-300', isError);
+    };
+
+    const updateQuestionStates = () => {
+        examForm.querySelectorAll('[data-question-number]').forEach((link) => {
+            if (!(link instanceof HTMLAnchorElement)) {
+                return;
+            }
+
+            const questionId = link.dataset.questionNumber;
+            const answers = examForm.querySelectorAll(`[data-exam-answer="${questionId}"]`);
+            const hasAnswer = Array.from(answers).some((answer) => {
+                if (answer instanceof HTMLInputElement && answer.type === 'checkbox') {
+                    return answer.checked;
+                }
+
+                if (answer instanceof HTMLInputElement && answer.type === 'radio') {
+                    return answer.checked;
+                }
+
+                return answer instanceof HTMLInputElement || answer instanceof HTMLTextAreaElement
+                    ? answer.value.trim() !== ''
+                    : false;
+            });
+
+            link.classList.toggle('border-blue-700', hasAnswer);
+            link.classList.toggle('bg-blue-700', hasAnswer);
+            link.classList.toggle('text-white', hasAnswer);
+            link.classList.toggle('dark:border-blue-500', hasAnswer);
+            link.classList.toggle('dark:bg-blue-700', hasAnswer);
+            link.classList.toggle('border-slate-200', !hasAnswer);
+            link.classList.toggle('bg-white', !hasAnswer);
+            link.classList.toggle('text-slate-600', !hasAnswer);
+            link.classList.toggle('dark:border-slate-700', !hasAnswer);
+            link.classList.toggle('dark:bg-slate-950', !hasAnswer);
+            link.classList.toggle('dark:text-slate-300', !hasAnswer);
+        });
+    };
+
+    const saveAnswers = async () => {
+        if (submitting) {
+            return;
+        }
+
+        if (savePromise) {
+            saveAgain = true;
+            await savePromise;
+
+            return;
+        }
+
+        savePromise = (async () => {
+            do {
+                saveAgain = false;
+
+                try {
+                    const response = await fetch(examForm.dataset.autosaveUrl, {
+                        method: 'PATCH',
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: new FormData(examForm),
+                    });
+                    const result = await response.json();
+
+                    if (!response.ok) {
+                        setSaveStatus(result.message || 'Jawaban belum tersimpan. Periksa koneksi lalu coba kembali.', true);
+                    } else {
+                        setSaveStatus('Jawaban tersimpan.');
+                    }
+                } catch (error) {
+                    setSaveStatus('Jawaban belum tersimpan karena koneksi bermasalah. Coba kembali.', true);
+                    console.error('Autosave ujian gagal.', error);
+                }
+            } while (saveAgain && !submitting);
+        })();
+
+        try {
+            await savePromise;
+        } finally {
+            savePromise = undefined;
+        }
+    };
+
+    const scheduleSave = () => {
+        window.clearTimeout(saveTimeout);
+        setSaveStatus('Menyimpan jawaban...');
+        saveTimeout = window.setTimeout(saveAnswers, 500);
+    };
+
+    const submitAutomatically = async () => {
+        if (submitting || autoSubmissionPending) {
+            return;
+        }
+
+        autoSubmissionPending = true;
+        window.clearTimeout(saveTimeout);
+        setSaveStatus('Mengirim jawaban ujian...');
+
+        await saveAnswers();
+
+        if (submitting) {
+            return;
+        }
+
+        submitting = true;
+        examForm.requestSubmit();
+    };
+
+    const updateTimer = () => {
+        if (!(timer instanceof HTMLElement)) {
+            return;
+        }
+
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        const minutes = Math.floor(remaining / 60).toString().padStart(2, '0');
+        const seconds = (remaining % 60).toString().padStart(2, '0');
+
+        timer.textContent = `${minutes}:${seconds}`;
+        timer.classList.toggle('text-rose-700', remaining <= 60);
+        timer.classList.toggle('dark:text-rose-300', remaining <= 60);
+
+        if (remaining === 0) {
+            submitAutomatically();
+        }
+    };
+
+    examForm.addEventListener('input', (event) => {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+            updateQuestionStates();
+            scheduleSave();
+        }
+    });
+
+    examForm.addEventListener('change', (event) => {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+            updateQuestionStates();
+            scheduleSave();
+        }
+    });
+
+    examForm.addEventListener('submit', () => {
+        submitting = true;
+        window.clearTimeout(saveTimeout);
+        setSaveStatus('Mengirim jawaban ujian...');
+    });
+
+    document.addEventListener('visibilitychange', async () => {
+        if (!document.hidden || !examForm.dataset.tabSwitchUrl || submitting) {
+            return;
+        }
+
+        await saveAnswers();
+
+        const csrfToken = examForm.querySelector('input[name="_token"]');
+        if (!(csrfToken instanceof HTMLInputElement)) {
+            setSaveStatus('Token keamanan tidak ditemukan. Muat ulang halaman sebelum melanjutkan.', true);
+
+            return;
+        }
+
+        try {
+            const response = await fetch(examForm.dataset.tabSwitchUrl, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                },
+                body: new URLSearchParams({ _token: csrfToken.value }),
+            });
+            const result = await response.json();
+
+            if (!response.ok) {
+                setSaveStatus(result.message || 'Perpindahan tab gagal dicatat.', true);
+
+                return;
+            }
+
+            if (tabWarning instanceof HTMLElement) {
+                tabWarning.hidden = false;
+            }
+
+            if (result.auto_submit) {
+                await submitAutomatically();
+            }
+        } catch (error) {
+            setSaveStatus('Perpindahan tab tidak dapat dicatat karena koneksi bermasalah.', true);
+            console.error('Pencatatan perpindahan tab ujian gagal.', error);
+        }
+    });
+
+    updateQuestionStates();
+    updateTimer();
+    window.setInterval(updateTimer, 1000);
+
+    if (examForm.dataset.autoSubmit === 'true') {
+        submitAutomatically();
+    }
+}
