@@ -8,6 +8,7 @@ use App\Http\Controllers\AdminJadwalPelajaranController;
 use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ForgotPasswordController;
+use App\Http\Controllers\GuruKontenMengajarController;
 use App\Http\Controllers\SiswaJadwalController;
 use Illuminate\Support\Facades\Route;
 
@@ -105,6 +106,48 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:guru')
         ->group(function () {
             Route::view('/dashboard', 'guru.dashboard')->name('dashboard');
+            Route::get('/konten-mengajar', [GuruKontenMengajarController::class, 'index'])
+                ->name('konten-mengajar');
+
+            Route::prefix('konten-mengajar')
+                ->name('konten-mengajar.')
+                ->controller(GuruKontenMengajarController::class)
+                ->group(function () {
+                    Route::post('/materi', 'storeMateri')->name('materi.store');
+                    Route::put('/materi/{materiAjar}', 'updateMateri')->whereNumber('materiAjar')->name('materi.update');
+                    Route::delete('/materi/{materiAjar}', 'destroyMateri')->whereNumber('materiAjar')->name('materi.destroy');
+
+                    Route::post('/tugas/{jenis}', 'storeTugas')
+                        ->whereIn('jenis', ['individu', 'kelompok'])
+                        ->name('tugas.store');
+                    Route::put('/tugas/{tugasPelajaran}', 'updateTugas')
+                        ->whereNumber('tugasPelajaran')
+                        ->name('tugas.update');
+                    Route::delete('/tugas/{tugasPelajaran}', 'destroyTugas')
+                        ->whereNumber('tugasPelajaran')
+                        ->name('tugas.destroy');
+
+                    Route::post('/evaluasi/{kategori}', 'storeEvaluasi')
+                        ->whereIn('kategori', ['ujian', 'quiz'])
+                        ->name('evaluasi.store');
+                    Route::put('/evaluasi/{evaluasi}', 'updateEvaluasi')
+                        ->whereNumber('evaluasi')
+                        ->name('evaluasi.update');
+                    Route::delete('/evaluasi/{evaluasi}', 'destroyEvaluasi')
+                        ->whereNumber('evaluasi')
+                        ->name('evaluasi.destroy');
+                    Route::post('/evaluasi/{evaluasi}/soal', 'storeSoal')
+                        ->whereNumber('evaluasi')
+                        ->name('soal.store');
+                    Route::delete('/evaluasi/{evaluasi}/soal/{soalEvaluasi}', 'destroySoal')
+                        ->whereNumber('evaluasi')
+                        ->whereNumber('soalEvaluasi')
+                        ->name('soal.destroy');
+
+                    Route::patch('/pengumpulan/{pengumpulanTugas}/nilai', 'gradeSubmission')
+                        ->whereNumber('pengumpulanTugas')
+                        ->name('pengumpulan.grade');
+                });
         });
 
     Route::prefix('siswa')

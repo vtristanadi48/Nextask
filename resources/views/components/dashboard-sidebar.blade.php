@@ -18,7 +18,7 @@
         'guru' => [
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
             ['label' => 'Tahun Ajaran', 'icon' => 'calendar', 'route' => null],
-            ['label' => 'Konten Mengajar', 'icon' => 'content', 'route' => null],
+            ['label' => 'Konten Mengajar', 'icon' => 'content', 'route' => 'guru.konten-mengajar'],
             ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => null],
         ],

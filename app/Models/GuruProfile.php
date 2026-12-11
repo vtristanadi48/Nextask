@@ -29,4 +29,19 @@ class GuruProfile extends Model
     {
         return $this->hasMany(JadwalPelajaran::class);
     }
+
+    public function materiAjars(): HasMany
+    {
+        return $this->hasMany(MateriAjar::class);
+    }
+
+    public function tugasPelajarans(): HasMany
+    {
+        return $this->hasMany(TugasPelajaran::class);
+    }
+
+    public function evaluasis(): HasMany
+    {
+        return $this->hasMany(Evaluasi::class);
+    }
 }

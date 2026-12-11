@@ -20,4 +20,19 @@ class MataPelajaran extends Model
     {
         return $this->hasMany(JadwalPelajaran::class, 'mata_pelajaran_id');
     }
+
+    public function materiAjars(): HasMany
+    {
+        return $this->hasMany(MateriAjar::class, 'mata_pelajaran_id');
+    }
+
+    public function tugasPelajarans(): HasMany
+    {
+        return $this->hasMany(TugasPelajaran::class, 'mata_pelajaran_id');
+    }
+
+    public function evaluasis(): HasMany
+    {
+        return $this->hasMany(Evaluasi::class, 'mata_pelajaran_id');
+    }
 }

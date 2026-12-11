@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable([
+    'guru_profile_id',
+    'kelas_id',
+    'mata_pelajaran_id',
+    'semester_id',
+    'kategori',
+    'judul',
+    'deskripsi',
+    'waktu_mulai',
+    'waktu_selesai',
+    'durasi_menit',
+    'status_publikasi',
+])]
+class Evaluasi extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'waktu_mulai' => 'datetime',
+            'waktu_selesai' => 'datetime',
+            'durasi_menit' => 'integer',
+        ];
+    }
+
+    public function guruProfile(): BelongsTo
+    {
+        return $this->belongsTo(GuruProfile::class);
+    }
+
+    public function kelas(): BelongsTo
+    {
+        return $this->belongsTo(Kelas::class);
+    }
+
+    public function mataPelajaran(): BelongsTo
+    {
+        return $this->belongsTo(MataPelajaran::class, 'mata_pelajaran_id');
+    }
+
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
+    }
+
+    public function soalEvaluasis(): HasMany
+    {
+        return $this->hasMany(SoalEvaluasi::class);
+    }
+}
