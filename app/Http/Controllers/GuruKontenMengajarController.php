@@ -26,7 +26,7 @@ use Throwable;
 
 class GuruKontenMengajarController extends Controller
 {
-    private const TABS = ['materi', 'tugas', 'tugas-kelompok', 'ujian', 'quiz', 'cek-tugas'];
+    private const TABS = ['materi', 'tugas', 'tugas-kelompok', 'ujian', 'cek-tugas'];
 
     private const OPTION_CODES = ['A', 'B', 'C', 'D', 'E'];
 
@@ -119,7 +119,7 @@ class GuruKontenMengajarController extends Controller
                 }
             }
 
-            if (in_array($tab, ['ujian', 'quiz'], true)) {
+            if ($tab === 'ujian') {
                 $evaluations = Evaluasi::query()
                     ->where('guru_profile_id', $guruProfile->getKey())
                     ->where('kategori', $tab)
@@ -317,7 +317,7 @@ class GuruKontenMengajarController extends Controller
     public function createEvaluasi(Request $request): View
     {
         $filters = $request->validate([
-            'kategori' => ['nullable', Rule::in(['ujian', 'quiz'])],
+            'kategori' => ['nullable', Rule::in(['ujian'])],
             'kelas_id' => ['nullable', 'integer'],
             'mata_pelajaran_id' => ['nullable', 'integer'],
         ]);
@@ -350,10 +350,10 @@ class GuruKontenMengajarController extends Controller
             'mata_pelajaran_id' => $defaultMapelId,
             'waktu_mulai' => now()->addHour()->startOfHour()->format('Y-m-d\TH:i'),
             'waktu_selesai' => now()->addDays(2)->startOfHour()->format('Y-m-d\TH:i'),
-            'durasi_menit' => $kategori === 'ujian' ? 90 : 20,
+            'durasi_menit' => 90,
             'acak_soal' => false,
             'acak_opsi' => false,
-            'anti_curang' => $kategori === 'ujian',
+            'anti_curang' => true,
             'batas_pindah_tab' => 3,
             'tampilkan_nilai' => true,
             'tampilkan_pembahasan' => false,
@@ -391,7 +391,11 @@ class GuruKontenMengajarController extends Controller
     public function editEvaluasi(Request $request, Evaluasi $evaluasi): View
     {
         $guruProfile = $this->guruProfile($request);
-        abort_unless($evaluasi->guru_profile_id === $guruProfile->getKey(), 404);
+        abort_unless(
+            $evaluasi->kategori === 'ujian'
+                && $evaluasi->guru_profile_id === $guruProfile->getKey(),
+            404,
+        );
 
         $filters = $request->validate([
             'tab' => ['nullable', Rule::in(['pertanyaan', 'pengaturan', 'jawaban'])],
@@ -468,11 +472,13 @@ class GuruKontenMengajarController extends Controller
 
     public function storeEvaluasi(Request $request, string $kategori): RedirectResponse
     {
+        abort_unless($kategori === 'ujian', 404);
+
         $guruProfile = $this->guruProfile($request);
-        [$headerData, $questionsData] = $this->validateAndNormalizeEvaluation($request, $guruProfile, $kategori);
+        [$headerData, $questionsData] = $this->validateAndNormalizeEvaluation($request, $guruProfile);
 
         $headerData['guru_profile_id'] = $guruProfile->getKey();
-        $headerData['kategori'] = $kategori;
+        $headerData['kategori'] = 'ujian';
         $headerData['semester_id'] ??= Semester::query()->where('is_active', true)->value('id');
 
         $newlyUploadedPaths = [];
@@ -496,7 +502,7 @@ class GuruKontenMengajarController extends Controller
             throw $exception;
         }
 
-        $label = $kategori === 'ujian' ? 'Ujian' : 'Quiz';
+        $label = 'Ujian';
         if ($request->boolean('stay_on_builder') && $evaluasi->status_publikasi === 'draft') {
             return redirect()
                 ->route('guru.konten-mengajar.evaluasi.edit', [
@@ -516,9 +522,13 @@ class GuruKontenMengajarController extends Controller
     public function updateEvaluasi(Request $request, Evaluasi $evaluasi): RedirectResponse
     {
         $guruProfile = $this->guruProfile($request);
-        abort_unless($evaluasi->guru_profile_id === $guruProfile->getKey(), 404);
+        abort_unless(
+            $evaluasi->kategori === 'ujian'
+                && $evaluasi->guru_profile_id === $guruProfile->getKey(),
+            404,
+        );
 
-        [$headerData, $questionsData] = $this->validateAndNormalizeEvaluation($request, $guruProfile, $evaluasi->kategori);
+        [$headerData, $questionsData] = $this->validateAndNormalizeEvaluation($request, $guruProfile);
         $hasSoalsInput = $request->has('soals') || $request->boolean('from_builder');
 
         $newlyUploadedPaths = [];
@@ -597,7 +607,7 @@ class GuruKontenMengajarController extends Controller
 
         $this->deleteFiles($pathsToDeleteAfterCommit);
 
-        $label = $evaluasi->kategori === 'ujian' ? 'Ujian' : 'Quiz';
+        $label = 'Ujian';
         if ($request->boolean('stay_on_builder')) {
             return redirect()
                 ->route('guru.konten-mengajar.evaluasi.edit', [
@@ -617,7 +627,11 @@ class GuruKontenMengajarController extends Controller
     public function destroyEvaluasi(Request $request, Evaluasi $evaluasi): RedirectResponse
     {
         $guruProfile = $this->guruProfile($request);
-        abort_unless($evaluasi->guru_profile_id === $guruProfile->getKey(), 404);
+        abort_unless(
+            $evaluasi->kategori === 'ujian'
+                && $evaluasi->guru_profile_id === $guruProfile->getKey(),
+            404,
+        );
         $kategori = $evaluasi->kategori;
         $imagePaths = $evaluasi->soalEvaluasis()
             ->whereNotNull('gambar_soal')
@@ -634,7 +648,8 @@ class GuruKontenMengajarController extends Controller
     {
         $guruProfile = $this->guruProfile($request);
         abort_unless(
-            $evaluasi->guru_profile_id === $guruProfile->getKey()
+            $evaluasi->kategori === 'ujian'
+                && $evaluasi->guru_profile_id === $guruProfile->getKey()
                 && $hasilEvaluasi->evaluasi_id === $evaluasi->getKey(),
             404,
         );
@@ -706,7 +721,11 @@ class GuruKontenMengajarController extends Controller
     public function storeSoal(Request $request, Evaluasi $evaluasi): RedirectResponse
     {
         $guruProfile = $this->guruProfile($request);
-        abort_unless($evaluasi->guru_profile_id === $guruProfile->getKey(), 404);
+        abort_unless(
+            $evaluasi->kategori === 'ujian'
+                && $evaluasi->guru_profile_id === $guruProfile->getKey(),
+            404,
+        );
 
         if ($request->has('opsi_a')) {
             $data = $request->validate([
@@ -758,7 +777,11 @@ class GuruKontenMengajarController extends Controller
     public function destroySoal(Request $request, Evaluasi $evaluasi, SoalEvaluasi $soalEvaluasi): RedirectResponse
     {
         $guruProfile = $this->guruProfile($request);
-        abort_unless($evaluasi->guru_profile_id === $guruProfile->getKey(), 404);
+        abort_unless(
+            $evaluasi->kategori === 'ujian'
+                && $evaluasi->guru_profile_id === $guruProfile->getKey(),
+            404,
+        );
         $question = $evaluasi->soalEvaluasis()->whereKey($soalEvaluasi->getKey())->firstOrFail();
         $imagePath = $question->gambar_soal;
         $question->delete();
@@ -792,7 +815,7 @@ class GuruKontenMengajarController extends Controller
         return $this->redirectToTab($request, 'cek-tugas', 'Nilai dan umpan balik berhasil disimpan.');
     }
 
-    private function validateAndNormalizeEvaluation(Request $request, GuruProfile $guruProfile, string $kategori): array
+    private function validateAndNormalizeEvaluation(Request $request, GuruProfile $guruProfile): array
     {
         $soalsRules = ($request->boolean('from_builder') && $request->input('status_publikasi', 'terbit') === 'terbit')
             ? ['required', 'array', 'min:1']
@@ -830,8 +853,8 @@ class GuruKontenMengajarController extends Controller
             'soals.*.bobot_nilai' => ['required', 'integer', 'min:1', 'max:1000'],
             'soals.*.wajib_diisi' => ['nullable', 'boolean'],
         ], [
-            'soals.required' => 'Tambahkan minimal 1 kartu soal sebelum menerbitkan '.($kategori === 'ujian' ? 'ujian' : 'quiz').'.',
-            'soals.min' => 'Tambahkan minimal 1 kartu soal sebelum menerbitkan '.($kategori === 'ujian' ? 'ujian' : 'quiz').'.',
+            'soals.required' => 'Tambahkan minimal 1 kartu soal sebelum menerbitkan ujian.',
+            'soals.min' => 'Tambahkan minimal 1 kartu soal sebelum menerbitkan ujian.',
             'waktu_selesai.after' => 'Waktu selesai harus lebih lambat daripada waktu mulai.',
         ]);
 

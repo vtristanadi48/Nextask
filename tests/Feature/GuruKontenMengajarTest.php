@@ -15,8 +15,10 @@ use App\Models\SiswaProfile;
 use App\Models\SoalEvaluasi;
 use App\Models\TugasPelajaran;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -46,7 +48,7 @@ class GuruKontenMengajarTest extends TestCase
             ->assertSee('href="'.route('guru.konten-mengajar').'"', false)
             ->assertSee('class="dashboard-sidebar-link is-active"', false);
 
-        foreach (['tugas', 'tugas-kelompok', 'ujian', 'quiz', 'cek-tugas'] as $tab) {
+        foreach (['tugas', 'tugas-kelompok', 'ujian', 'cek-tugas'] as $tab) {
             $this->get(route('guru.konten-mengajar', ['tab' => $tab]))->assertOk();
         }
     }
@@ -55,7 +57,7 @@ class GuruKontenMengajarTest extends TestCase
     {
         [$teacher, , $kelas] = $this->createAssignedTeacher();
 
-        foreach (['materi', 'tugas', 'tugas-kelompok', 'ujian', 'quiz', 'cek-tugas'] as $tab) {
+        foreach (['materi', 'tugas', 'tugas-kelompok', 'ujian', 'cek-tugas'] as $tab) {
             $response = $this->actingAs($teacher)
                 ->get(route('guru.konten-mengajar', ['tab' => $tab]));
 
@@ -65,6 +67,97 @@ class GuruKontenMengajarTest extends TestCase
                 $response->assertSee($kelas->nama_kelas);
             }
         }
+    }
+
+    public function test_quiz_routes_are_unavailable(): void
+    {
+        [$teacher] = $this->createAssignedTeacher();
+
+        $this->actingAs($teacher)
+            ->getJson(route('guru.konten-mengajar', ['tab' => 'quiz']))
+            ->assertUnprocessable();
+
+        $this->actingAs($teacher)
+            ->postJson(route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'quiz']))
+            ->assertNotFound();
+    }
+
+    public function test_quiz_migration_deletes_quiz_data_and_preserves_exam_data(): void
+    {
+        [, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        $student = User::factory()->withRole('siswa')->create();
+        $studentProfile = SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '1234567890',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+        Storage::fake('public');
+
+        Schema::table('evaluasis', function (Blueprint $table): void {
+            $table->enum('kategori', ['ujian', 'quiz'])->change();
+        });
+
+        $quiz = Evaluasi::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'kategori' => 'quiz',
+            'judul' => 'Quiz lama',
+            'waktu_mulai' => now()->addDay(),
+            'waktu_selesai' => now()->addDays(2),
+        ]);
+        $exam = Evaluasi::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'kategori' => 'ujian',
+            'judul' => 'Ujian tetap ada',
+            'waktu_mulai' => now()->addDay(),
+            'waktu_selesai' => now()->addDays(2),
+        ]);
+        $quizImage = 'soal-evaluasi/quiz.png';
+        $examImage = 'soal-evaluasi/ujian.png';
+        Storage::disk('public')->put($quizImage, 'quiz-image');
+        Storage::disk('public')->put($examImage, 'exam-image');
+
+        $quizQuestion = $quiz->soalEvaluasis()->create([
+            'gambar_soal' => $quizImage,
+            'pertanyaan' => 'Soal Quiz',
+        ]);
+        $examQuestion = $exam->soalEvaluasis()->create([
+            'gambar_soal' => $examImage,
+            'pertanyaan' => 'Soal Ujian',
+        ]);
+        $quizAttempt = HasilEvaluasi::query()->create([
+            'evaluasi_id' => $quiz->getKey(),
+            'siswa_profile_id' => $studentProfile->getKey(),
+        ]);
+        $examAttempt = HasilEvaluasi::query()->create([
+            'evaluasi_id' => $exam->getKey(),
+            'siswa_profile_id' => $studentProfile->getKey(),
+        ]);
+        $quizAnswer = JawabanEvaluasi::query()->create([
+            'hasil_evaluasi_id' => $quizAttempt->getKey(),
+            'soal_evaluasi_id' => $quizQuestion->getKey(),
+        ]);
+        $examAnswer = JawabanEvaluasi::query()->create([
+            'hasil_evaluasi_id' => $examAttempt->getKey(),
+            'soal_evaluasi_id' => $examQuestion->getKey(),
+        ]);
+
+        $migration = require database_path('migrations/2026_12_11_150000_remove_quiz_category_from_evaluasis.php');
+        $migration->up();
+
+        $this->assertDatabaseMissing('evaluasis', ['id' => $quiz->getKey()]);
+        $this->assertDatabaseMissing('soal_evaluasis', ['id' => $quizQuestion->getKey()]);
+        $this->assertDatabaseMissing('hasil_evaluasis', ['id' => $quizAttempt->getKey()]);
+        $this->assertDatabaseMissing('jawaban_evaluasis', ['id' => $quizAnswer->getKey()]);
+        $this->assertDatabaseHas('evaluasis', ['id' => $exam->getKey(), 'kategori' => 'ujian']);
+        $this->assertDatabaseHas('soal_evaluasis', ['id' => $examQuestion->getKey()]);
+        $this->assertDatabaseHas('hasil_evaluasis', ['id' => $examAttempt->getKey()]);
+        $this->assertDatabaseHas('jawaban_evaluasis', ['id' => $examAnswer->getKey()]);
+        Storage::disk('public')->assertMissing($quizImage);
+        Storage::disk('public')->assertExists($examImage);
     }
 
     public function test_unauthenticated_request_redirects_to_login(): void
@@ -253,7 +346,7 @@ class GuruKontenMengajarTest extends TestCase
         ]);
     }
 
-    public function test_teacher_can_create_group_tasks_and_quiz_questions_for_an_assigned_subject(): void
+    public function test_teacher_can_create_group_tasks_for_an_assigned_subject(): void
     {
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
 
@@ -278,36 +371,6 @@ class GuruKontenMengajarTest extends TestCase
             'jumlah_anggota_kelompok' => 4,
         ]);
 
-        $this->post(route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'quiz']), [
-            'kelas_id' => $kelas->getKey(),
-            'mata_pelajaran_id' => $subject->getKey(),
-            'judul' => 'Quiz Persamaan',
-            'waktu_mulai' => now()->addDay()->format('Y-m-d H:i:s'),
-            'waktu_selesai' => now()->addDays(2)->format('Y-m-d H:i:s'),
-            'durasi_menit' => 20,
-        ])->assertRedirect(route('guru.konten-mengajar', [
-            'kelas_id' => $kelas->getKey(),
-            'mata_pelajaran_id' => $subject->getKey(),
-            'tab' => 'quiz',
-        ]));
-
-        $evaluation = Evaluasi::query()->firstOrFail();
-        $this->assertSame('terbit', $evaluation->status_publikasi);
-
-        $this->post(route('guru.konten-mengajar.soal.store', $evaluation), [
-            'pertanyaan' => 'Berapakah 2 + 2?',
-            'opsi_a' => '2',
-            'opsi_b' => '3',
-            'opsi_c' => '4',
-            'opsi_d' => '5',
-            'kunci_jawaban' => 'C',
-            'bobot_nilai' => 10,
-        ])->assertRedirect(route('guru.konten-mengajar', ['tab' => 'quiz']));
-
-        $soal = $evaluation->soalEvaluasis()->firstOrFail();
-        $this->assertSame(SoalEvaluasi::TIPE_PILIHAN_GANDA, $soal->tipe_soal);
-        $this->assertSame(['C'], $soal->kunci_jawaban);
-        $this->assertSame(10, $soal->bobot_nilai);
     }
 
     public function test_teacher_content_text_is_safely_rendered(): void
@@ -334,8 +397,8 @@ class GuruKontenMengajarTest extends TestCase
             'guru_profile_id' => $profile->getKey(),
             'kelas_id' => $kelas->getKey(),
             'mata_pelajaran_id' => $subject->getKey(),
-            'kategori' => 'quiz',
-            'judul' => 'Quiz aman',
+            'kategori' => 'ujian',
+            'judul' => 'Ujian aman',
             'waktu_mulai' => now()->addDay(),
             'waktu_selesai' => now()->addDays(2),
         ]);
@@ -364,7 +427,7 @@ class GuruKontenMengajarTest extends TestCase
             'status' => 'dikumpulkan',
         ]);
 
-        foreach (['materi', 'tugas', 'quiz', 'cek-tugas'] as $tab) {
+        foreach (['materi', 'tugas', 'ujian', 'cek-tugas'] as $tab) {
             $response = $this->actingAs($teacher)
                 ->get(route('guru.konten-mengajar', ['tab' => $tab]))
                 ->assertOk();
@@ -563,11 +626,11 @@ class GuruKontenMengajarTest extends TestCase
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
 
         $draftResponse = $this->actingAs($teacher)->post(
-            route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'quiz']),
+            route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'ujian']),
             [
                 'from_builder' => '1',
                 'stay_on_builder' => '1',
-                'judul' => 'Quiz Draft',
+                'judul' => 'Ujian Draft',
                 'kelas_id' => $kelas->getKey(),
                 'mata_pelajaran_id' => $subject->getKey(),
                 'waktu_mulai' => now()->addHour()->format('Y-m-d\TH:i'),
@@ -602,7 +665,7 @@ class GuruKontenMengajarTest extends TestCase
             route('guru.konten-mengajar.evaluasi.update', $evaluasi),
             [
                 'from_builder' => '1',
-                'judul' => 'Quiz Terbit',
+                'judul' => 'Ujian Terbit',
                 'kelas_id' => $kelas->getKey(),
                 'mata_pelajaran_id' => $subject->getKey(),
                 'waktu_mulai' => now()->addHour()->format('Y-m-d\TH:i'),
@@ -623,12 +686,12 @@ class GuruKontenMengajarTest extends TestCase
         )->assertRedirect(route('guru.konten-mengajar', [
             'kelas_id' => $kelas->getKey(),
             'mata_pelajaran_id' => $subject->getKey(),
-            'tab' => 'quiz',
+            'tab' => 'ujian',
         ]));
 
         $evaluasi->refresh();
         $this->assertSame('terbit', $evaluasi->status_publikasi);
-        $this->assertSame('Quiz Terbit', $evaluasi->judul);
+        $this->assertSame('Ujian Terbit', $evaluasi->judul);
 
         // Simulate student submission with essay requiring manual grading
         $student = User::factory()->withRole('siswa')->create(['name' => 'Siswa Rajin']);

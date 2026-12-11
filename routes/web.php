@@ -129,7 +129,7 @@ Route::middleware('auth')->group(function () {
 
                     Route::get('/evaluasi/buat', 'createEvaluasi')->name('evaluasi.create');
                     Route::post('/evaluasi/{kategori}', 'storeEvaluasi')
-                        ->whereIn('kategori', ['ujian', 'quiz'])
+                        ->whereIn('kategori', ['ujian'])
                         ->name('evaluasi.store');
                     Route::get('/evaluasi/{evaluasi}/edit', 'editEvaluasi')
                         ->whereNumber('evaluasi')

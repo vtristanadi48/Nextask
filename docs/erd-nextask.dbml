@@ -20,7 +20,6 @@ Enum status_pengumpulan_tugas {
 
 Enum kategori_evaluasi {
   ujian
-  quiz
 }
 
 Enum status_publikasi_evaluasi {
@@ -304,7 +303,7 @@ Table evaluasis {
     (guru_profile_id, kelas_id, mata_pelajaran_id, kategori) [name: 'evaluasi_teacher_class_subject_type_idx']
   }
 
-  Note: 'Header Ujian Resmi dan Quiz beserta jadwal, pengacakan, dan aturan anti-curang'
+  Note: 'Header ujian beserta jadwal, pengacakan, dan aturan anti-curang'
 }
 
 Table soal_evaluasis {
@@ -344,7 +343,7 @@ Table hasil_evaluasis {
     (evaluasi_id, siswa_profile_id) [unique, name: 'hasil_evaluasi_siswa_unique']
   }
 
-  Note: 'Rekap pengerjaan ujian/quiz siswa beserta skor otomatis, skor esai, dan pelanggaran tab'
+  Note: 'Rekap pengerjaan ujian siswa beserta skor otomatis, skor esai, dan pelanggaran tab'
 }
 
 Table jawaban_evaluasis {

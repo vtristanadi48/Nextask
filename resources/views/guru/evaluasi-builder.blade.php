@@ -1,20 +1,13 @@
 @extends('layouts.dashboard')
 
 @php
-    $isExam = $kategori === 'ujian';
-    $categoryTitle = $isExam ? 'Ujian Resmi' : 'Quiz Singkat';
-    $categoryShort = $isExam ? 'Ujian' : 'Quiz';
-    $accentBorderTop = $isExam ? 'border-t-blue-600' : 'border-t-amber-500';
-    $accentBorderLeft = $isExam ? 'border-l-blue-600' : 'border-l-amber-500';
-    $accentBadge = $isExam
-        ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-        : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
-    $accentButton = $isExam
-        ? 'bg-blue-700 hover:bg-blue-800 focus-visible:outline-blue-600'
-        : 'bg-amber-600 hover:bg-amber-700 focus-visible:outline-amber-500';
-    $accentTab = $isExam
-        ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
-        : 'border-amber-500 text-amber-700 dark:border-amber-400 dark:text-amber-300';
+    $categoryTitle = 'Ujian Resmi';
+    $categoryShort = 'Ujian';
+    $accentBorderTop = 'border-t-blue-600';
+    $accentBorderLeft = 'border-l-blue-600';
+    $accentBadge = 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
+    $accentButton = 'bg-blue-700 hover:bg-blue-800 focus-visible:outline-blue-600';
+    $accentTab = 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300';
 
     $backUrl = route('guru.konten-mengajar', ['tab' => $kategori, ...$filterQuery]);
 
@@ -285,7 +278,7 @@
                                         <span
                                             class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-2 text-xs font-bold"
                                             :class="activeIndex === index
-                                                ? '{{ $isExam ? 'bg-blue-700 text-white' : 'bg-amber-600 text-white' }}'
+                                                ? 'bg-blue-700 text-white'
                                                 : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'"
                                             x-text="`#${index + 1}`"
                                         ></span>

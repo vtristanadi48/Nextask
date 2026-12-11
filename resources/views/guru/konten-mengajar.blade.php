@@ -9,7 +9,6 @@
             'tugas' => 'Tugas',
             'tugas-kelompok' => 'Tugas Kelompok',
             'ujian' => 'Ujian',
-            'quiz' => 'Quiz',
             'cek-tugas' => 'Cek Tugas',
         ];
         $filterQuery = array_filter([
@@ -20,7 +19,7 @@
         $contentFormErrorFields = match ($tab) {
             'materi' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'deskripsi', 'file', 'tautan_video'],
             'tugas', 'tugas-kelompok' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'instruksi', 'file_lampiran', 'tenggat_waktu', 'jumlah_anggota_kelompok'],
-            'ujian', 'quiz' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'deskripsi', 'waktu_mulai', 'waktu_selesai', 'durasi_menit', 'status_publikasi'],
+            'ujian' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'deskripsi', 'waktu_mulai', 'waktu_selesai', 'durasi_menit', 'status_publikasi'],
             default => [],
         };
         $assignmentLabel = fn ($kelas, $mapel): string => $kelas.' · '.$mapel;
@@ -47,7 +46,7 @@
             <div class="mt-2 flex flex-col gap-2">
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Pusat Konten Mengajar</h1>
                 <p class="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-                    Kelola materi pembelajaran, tugas, kuis, dan ujian kelas yang Anda ampu.
+                    Kelola materi pembelajaran, tugas, dan ujian kelas yang Anda ampu.
                 </p>
             </div>
         </header>
@@ -435,12 +434,11 @@
                     </form>
                 </dialog>
             @endif
-        @elseif ($tab === 'ujian' || $tab === 'quiz')
+        @elseif ($tab === 'ujian')
             @php
-                $isExam = $tab === 'ujian';
-                $evaluationTitle = $isExam ? 'Ujian Resmi' : 'Quiz Singkat';
-                $evaluationAction = $isExam ? 'Tambah Ujian' : 'Tambah Quiz';
-                $createEvaluasiUrl = route('guru.konten-mengajar.evaluasi.create', ['kategori' => $tab, ...$filterQuery]);
+                $evaluationTitle = 'Ujian Resmi';
+                $evaluationAction = 'Tambah Ujian';
+                $createEvaluasiUrl = route('guru.konten-mengajar.evaluasi.create', ['kategori' => 'ujian', ...$filterQuery]);
             @endphp
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <header class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -450,10 +448,10 @@
                     </div>
                     @if ($assignments->isNotEmpty())
                         <a
-                            class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition {{ $isExam ? 'bg-blue-700 hover:bg-blue-800' : 'bg-amber-600 hover:bg-amber-700' }}"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800"
                             href="{{ $createEvaluasiUrl }}"
                         >
-                            <span aria-hidden="true">{{ $isExam ? '▤' : 'ϟ' }}</span> {{ $evaluationAction }}
+                            <span aria-hidden="true">▤</span> {{ $evaluationAction }}
                         </a>
                     @endif
                 </header>
@@ -467,7 +465,7 @@
                             <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                                 <div class="flex flex-col gap-2.5">
                                     <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                                        <span class="rounded-full px-2.5 py-1 {{ $isExam ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700' }}">
+                                        <span class="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
                                             {{ $evaluation->kelas->nama_kelas }}
                                         </span>
                                         <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
