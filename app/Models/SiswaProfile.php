@@ -24,4 +24,9 @@ class SiswaProfile extends Model
     {
         return $this->hasMany(PengumpulanTugas::class);
     }
+
+    public function hasilEvaluasis(): HasMany
+    {
+        return $this->hasMany(HasilEvaluasi::class);
+    }
 }

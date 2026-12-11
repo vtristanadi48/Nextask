@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Models\Evaluasi;
 use App\Models\GuruKelasMapel;
 use App\Models\GuruProfile;
+use App\Models\HasilEvaluasi;
+use App\Models\JawabanEvaluasi;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
 use App\Models\MateriAjar;
 use App\Models\PengumpulanTugas;
 use App\Models\SiswaProfile;
+use App\Models\SoalEvaluasi;
 use App\Models\TugasPelajaran;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -301,11 +304,10 @@ class GuruKontenMengajarTest extends TestCase
             'bobot_nilai' => 10,
         ])->assertRedirect(route('guru.konten-mengajar', ['tab' => 'quiz']));
 
-        $this->assertDatabaseHas('soal_evaluasis', [
-            'evaluasi_id' => $evaluation->getKey(),
-            'kunci_jawaban' => 'C',
-            'bobot_nilai' => 10,
-        ]);
+        $soal = $evaluation->soalEvaluasis()->firstOrFail();
+        $this->assertSame(SoalEvaluasi::TIPE_PILIHAN_GANDA, $soal->tipe_soal);
+        $this->assertSame(['C'], $soal->kunci_jawaban);
+        $this->assertSame(10, $soal->bobot_nilai);
     }
 
     public function test_teacher_content_text_is_safely_rendered(): void
@@ -338,12 +340,16 @@ class GuruKontenMengajarTest extends TestCase
             'waktu_selesai' => now()->addDays(2),
         ]);
         $evaluation->soalEvaluasis()->create([
+            'urutan' => 1,
+            'tipe_soal' => SoalEvaluasi::TIPE_PILIHAN_GANDA,
             'pertanyaan' => $unsafeText,
-            'opsi_a' => 'Satu',
-            'opsi_b' => 'Dua',
-            'opsi_c' => 'Tiga',
-            'opsi_d' => 'Empat',
-            'kunci_jawaban' => 'A',
+            'opsi_jawaban' => [
+                ['kode' => 'A', 'teks' => 'Satu'],
+                ['kode' => 'B', 'teks' => 'Dua'],
+                ['kode' => 'C', 'teks' => 'Tiga'],
+                ['kode' => 'D', 'teks' => 'Empat'],
+            ],
+            'kunci_jawaban' => ['A'],
         ]);
         $student = User::factory()->withRole('siswa')->create();
         $studentProfile = SiswaProfile::query()->create([
@@ -423,6 +429,289 @@ class GuruKontenMengajarTest extends TestCase
             ->assertSee('<a href="https://example.com">tautan aman</a>', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertDontSee('href="javascript:', false);
+    }
+
+    public function test_teacher_can_open_google_forms_builder_and_store_multi_type_exam_with_images(): void
+    {
+        Storage::fake('public');
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.evaluasi.create', ['kategori' => 'ujian']))
+            ->assertOk()
+            ->assertSee('Total Poin:')
+            ->assertSee('Pertanyaan')
+            ->assertSee('Pengaturan')
+            ->assertSee('Terbitkan Ujian');
+
+        $image = UploadedFile::fake()->createWithContent(
+            'diagram.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0WQAAAAASUVORK5CYII='),
+        );
+
+        $response = $this->actingAs($teacher)->post(
+            route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'ujian']),
+            [
+                'from_builder' => '1',
+                'judul' => 'UTS Pemrograman Web',
+                'deskripsi' => 'Kerjakan dengan jujur.',
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'waktu_mulai' => now()->addHour()->format('Y-m-d\TH:i'),
+                'waktu_selesai' => now()->addDays(2)->format('Y-m-d\TH:i'),
+                'durasi_menit' => 90,
+                'acak_soal' => '1',
+                'acak_opsi' => '1',
+                'anti_curang' => '1',
+                'batas_pindah_tab' => 3,
+                'tampilkan_nilai' => '1',
+                'tampilkan_pembahasan' => '1',
+                'status_publikasi' => 'terbit',
+                'soals' => [
+                    [
+                        'tipe_soal' => SoalEvaluasi::TIPE_PILIHAN_GANDA,
+                        'pertanyaan' => 'Protokol standar web adalah?',
+                        'gambar_soal' => $image,
+                        'opsi_jawaban' => [
+                            ['kode' => 'A', 'teks' => 'FTP'],
+                            ['kode' => 'B', 'teks' => 'HTTP'],
+                            ['kode' => 'C', 'teks' => 'SMTP'],
+                            ['kode' => 'D', 'teks' => 'SSH'],
+                        ],
+                        'kunci_jawaban' => ['B'],
+                        'pembahasan' => 'HTTP digunakan untuk transfer hypertext.',
+                        'bobot_nilai' => 20,
+                        'wajib_diisi' => '1',
+                    ],
+                    [
+                        'tipe_soal' => SoalEvaluasi::TIPE_PILIHAN_GANDA_KOMPLEKS,
+                        'pertanyaan' => 'Pilih bahasa pemrograman sisi server:',
+                        'opsi_jawaban' => [
+                            ['kode' => 'A', 'teks' => 'PHP'],
+                            ['kode' => 'B', 'teks' => 'CSS'],
+                            ['kode' => 'C', 'teks' => 'Python'],
+                            ['kode' => 'D', 'teks' => 'HTML'],
+                        ],
+                        'kunci_jawaban' => ['A', 'C'],
+                        'bobot_nilai' => 25,
+                        'wajib_diisi' => '1',
+                    ],
+                    [
+                        'tipe_soal' => SoalEvaluasi::TIPE_ISIAN_SINGKAT,
+                        'pertanyaan' => 'Kepanjangan HTML adalah?',
+                        'kunci_jawaban' => ['HyperText Markup Language', 'Hypertext Markup Language'],
+                        'bobot_nilai' => 15,
+                        'wajib_diisi' => '1',
+                    ],
+                    [
+                        'tipe_soal' => SoalEvaluasi::TIPE_ESAI,
+                        'pertanyaan' => 'Jelaskan konsep MVC di Laravel!',
+                        'kunci_jawaban' => ['Model mengelola data, View tampilan, Controller alur logika.'],
+                        'bobot_nilai' => 40,
+                        'wajib_diisi' => '0',
+                    ],
+                ],
+            ],
+        );
+
+        $response->assertRedirect(route('guru.konten-mengajar', [
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'tab' => 'ujian',
+        ]));
+
+        $evaluasi = Evaluasi::query()->with('soalEvaluasis')->firstOrFail();
+        $this->assertSame($profile->getKey(), $evaluasi->guru_profile_id);
+        $this->assertTrue($evaluasi->acak_soal);
+        $this->assertTrue($evaluasi->acak_opsi);
+        $this->assertSame(3, $evaluasi->batas_pindah_tab);
+        $this->assertTrue($evaluasi->tampilkan_nilai);
+        $this->assertTrue($evaluasi->tampilkan_pembahasan);
+        $this->assertCount(4, $evaluasi->soalEvaluasis);
+
+        $firstQuestion = $evaluasi->soalEvaluasis[0];
+        $this->assertNotNull($firstQuestion->gambar_soal);
+        $this->assertStringStartsWith('soal-evaluasi/', $firstQuestion->gambar_soal);
+        Storage::disk('public')->assertExists($firstQuestion->gambar_soal);
+        $this->assertSame(['B'], $firstQuestion->kunci_jawaban);
+
+        $complexQuestion = $evaluasi->soalEvaluasis[1];
+        $this->assertSame(['A', 'C'], $complexQuestion->kunci_jawaban);
+
+        $shortAnswerQuestion = $evaluasi->soalEvaluasis[2];
+        $this->assertSame(['HyperText Markup Language', 'Hypertext Markup Language'], $shortAnswerQuestion->kunci_jawaban);
+
+        $essayQuestion = $evaluasi->soalEvaluasis[3];
+        $this->assertFalse($essayQuestion->wajib_diisi);
+        $this->assertSame(40, $essayQuestion->bobot_nilai);
+
+        // Verify list page shows badges and builder links
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar', ['tab' => 'ujian']))
+            ->assertOk()
+            ->assertSee('4 Soal')
+            ->assertSee('Total 100 Poin')
+            ->assertSee('Anti-Curang · Maks 3x tab')
+            ->assertSee('Edit Soal')
+            ->assertSee('Hasil &amp; Koreksi', false)
+            ->assertSee(route('guru.konten-mengajar.evaluasi.create', ['kategori' => 'ujian']), false);
+    }
+
+    public function test_teacher_can_save_draft_update_questions_and_grade_essay_answers(): void
+    {
+        Storage::fake('public');
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+
+        $draftResponse = $this->actingAs($teacher)->post(
+            route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'quiz']),
+            [
+                'from_builder' => '1',
+                'stay_on_builder' => '1',
+                'judul' => 'Quiz Draft',
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'waktu_mulai' => now()->addHour()->format('Y-m-d\TH:i'),
+                'waktu_selesai' => now()->addDays(2)->format('Y-m-d\TH:i'),
+                'durasi_menit' => 15,
+                'status_publikasi' => 'draft',
+                'soals' => [
+                    [
+                        'tipe_soal' => SoalEvaluasi::TIPE_ESAI,
+                        'pertanyaan' => 'Jelaskan pengertian algoritma.',
+                        'kunci_jawaban' => ['Urutan langkah logis'],
+                        'bobot_nilai' => 50,
+                        'wajib_diisi' => '1',
+                    ],
+                ],
+            ],
+        );
+
+        $evaluasi = Evaluasi::query()->firstOrFail();
+        $draftResponse->assertRedirect(route('guru.konten-mengajar.evaluasi.edit', [
+            'evaluasi' => $evaluasi,
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]));
+        $this->assertSame('draft', $evaluasi->status_publikasi);
+        $this->assertNull($evaluasi->batas_pindah_tab);
+
+        $essayQuestion = $evaluasi->soalEvaluasis()->firstOrFail();
+
+        // Update evaluation & publish
+        $this->actingAs($teacher)->put(
+            route('guru.konten-mengajar.evaluasi.update', $evaluasi),
+            [
+                'from_builder' => '1',
+                'judul' => 'Quiz Terbit',
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'waktu_mulai' => now()->addHour()->format('Y-m-d\TH:i'),
+                'waktu_selesai' => now()->addDays(2)->format('Y-m-d\TH:i'),
+                'durasi_menit' => 25,
+                'status_publikasi' => 'terbit',
+                'soals' => [
+                    [
+                        'id' => $essayQuestion->getKey(),
+                        'tipe_soal' => SoalEvaluasi::TIPE_ESAI,
+                        'pertanyaan' => 'Jelaskan pengertian algoritma secara singkat.',
+                        'kunci_jawaban' => ['Langkah sistematis menyelesaikan masalah'],
+                        'bobot_nilai' => 50,
+                        'wajib_diisi' => '1',
+                    ],
+                ],
+            ],
+        )->assertRedirect(route('guru.konten-mengajar', [
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'tab' => 'quiz',
+        ]));
+
+        $evaluasi->refresh();
+        $this->assertSame('terbit', $evaluasi->status_publikasi);
+        $this->assertSame('Quiz Terbit', $evaluasi->judul);
+
+        // Simulate student submission with essay requiring manual grading
+        $student = User::factory()->withRole('siswa')->create(['name' => 'Siswa Rajin']);
+        $studentProfile = SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '9876543210',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+        $attempt = HasilEvaluasi::query()->create([
+            'evaluasi_id' => $evaluasi->getKey(),
+            'siswa_profile_id' => $studentProfile->getKey(),
+            'waktu_mulai' => now()->subMinutes(15),
+            'waktu_selesai' => now(),
+            'skor_otomatis' => 40,
+            'skor_esai' => 0,
+            'total_skor' => 40,
+            'status' => 'perlu_koreksi',
+        ]);
+        $jawaban = JawabanEvaluasi::query()->create([
+            'hasil_evaluasi_id' => $attempt->getKey(),
+            'soal_evaluasi_id' => $essayQuestion->getKey(),
+            'jawaban_siswa' => ['Algoritma adalah langkah terstruktur untuk menyelesaikan persoalan.'],
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.evaluasi.edit', ['evaluasi' => $evaluasi, 'tab' => 'jawaban']))
+            ->assertOk()
+            ->assertSee('Siswa Rajin')
+            ->assertSee('Perlu Koreksi Esai');
+
+        $this->actingAs($teacher)
+            ->patch(route('guru.konten-mengajar.evaluasi.koreksi', ['evaluasi' => $evaluasi, 'hasilEvaluasi' => $attempt]), [
+                'scores' => [
+                    $jawaban->getKey() => [
+                        'skor_diperoleh' => 45,
+                        'catatan_koreksi' => 'Penjelasan tepat dan jelas.',
+                    ],
+                ],
+                'catatan_guru' => 'Pertahankan!',
+            ])
+            ->assertRedirect(route('guru.konten-mengajar.evaluasi.edit', [
+                'evaluasi' => $evaluasi,
+                'tab' => 'jawaban',
+            ]));
+
+        $attempt->refresh();
+        $this->assertSame(45, $attempt->skor_esai);
+        $this->assertSame(85, $attempt->total_skor);
+        $this->assertSame('dinilai', $attempt->status);
+    }
+
+    public function test_teacher_cannot_edit_another_teachers_evaluation(): void
+    {
+        [$teacher, , $kelas, $subject] = $this->createAssignedTeacher();
+        $otherTeacher = User::factory()->withRole('guru')->create(['name' => 'Guru Lain']);
+        $otherProfile = GuruProfile::query()->create([
+            'user_id' => $otherTeacher->getKey(),
+            'nip' => '198501012010011099',
+        ]);
+        $otherEvaluation = Evaluasi::query()->create([
+            'guru_profile_id' => $otherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'kategori' => 'ujian',
+            'judul' => 'Ujian Rahasia',
+            'waktu_mulai' => now()->addDay(),
+            'waktu_selesai' => now()->addDays(2),
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.evaluasi.edit', $otherEvaluation))
+            ->assertNotFound();
+
+        $this->actingAs($teacher)
+            ->put(route('guru.konten-mengajar.evaluasi.update', $otherEvaluation), [
+                'judul' => 'Diubah',
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'waktu_mulai' => now()->addDay()->format('Y-m-d\TH:i'),
+                'waktu_selesai' => now()->addDays(2)->format('Y-m-d\TH:i'),
+                'durasi_menit' => 60,
+            ])
+            ->assertNotFound();
     }
 
     private function createAssignedTeacher(

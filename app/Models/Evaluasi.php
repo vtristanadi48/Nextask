@@ -18,6 +18,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'waktu_mulai',
     'waktu_selesai',
     'durasi_menit',
+    'acak_soal',
+    'acak_opsi',
+    'batas_pindah_tab',
+    'tampilkan_nilai',
+    'tampilkan_pembahasan',
     'status_publikasi',
 ])]
 class Evaluasi extends Model
@@ -28,6 +33,11 @@ class Evaluasi extends Model
             'waktu_mulai' => 'datetime',
             'waktu_selesai' => 'datetime',
             'durasi_menit' => 'integer',
+            'acak_soal' => 'boolean',
+            'acak_opsi' => 'boolean',
+            'batas_pindah_tab' => 'integer',
+            'tampilkan_nilai' => 'boolean',
+            'tampilkan_pembahasan' => 'boolean',
         ];
     }
 
@@ -53,6 +63,11 @@ class Evaluasi extends Model
 
     public function soalEvaluasis(): HasMany
     {
-        return $this->hasMany(SoalEvaluasi::class);
+        return $this->hasMany(SoalEvaluasi::class)->orderBy('urutan')->orderBy('id');
+    }
+
+    public function hasilEvaluasis(): HasMany
+    {
+        return $this->hasMany(HasilEvaluasi::class);
     }
 }

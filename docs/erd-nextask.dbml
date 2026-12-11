@@ -1,0 +1,454 @@
+Project Nextask {
+  database_type: 'MySQL'
+  Note: 'Entity Relationship Diagram Sistem Informasi LMS Nextask'
+}
+
+// ============================================================================
+// ENUM DEFINITIONS
+// ============================================================================
+
+Enum jenis_tugas {
+  individu
+  kelompok
+}
+
+Enum status_pengumpulan_tugas {
+  belum_mengumpulkan
+  dikumpulkan
+  dinilai
+}
+
+Enum kategori_evaluasi {
+  ujian
+  quiz
+}
+
+Enum status_publikasi_evaluasi {
+  draft
+  terbit
+}
+
+Enum status_hasil_evaluasi {
+  sedang_dikerjakan
+  selesai
+  perlu_koreksi
+  dinilai
+}
+
+// ============================================================================
+// 1. AUTENTIKASI & PENGGUNA
+// ============================================================================
+
+Table roles {
+  id bigint [pk, increment]
+  name varchar(255) [unique, not null, note: 'admin, guru, siswa']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Daftar peran pengguna untuk kontrol akses berbasis role (RBAC)'
+}
+
+Table users {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  email varchar(255) [unique, not null]
+  email_verified_at timestamp [null]
+  password varchar(255) [not null]
+  remember_token varchar(100) [null]
+  role_id bigint [not null]
+  profile_photo_path varchar(255) [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Akun autentikasi utama untuk Admin, Guru, dan Siswa'
+}
+
+Table guru_profiles {
+  id bigint [pk, increment]
+  user_id bigint [unique, not null]
+  nip varchar(18) [unique, not null]
+  no_hp varchar(30) [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Profil identitas kepegawaian guru (relasi 1-to-1 dengan users)'
+}
+
+Table siswa_profiles {
+  id bigint [pk, increment]
+  user_id bigint [unique, not null]
+  nisn varchar(10) [unique, not null]
+  kelas_id bigint [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Profil akademik siswa beserta penempatan kelas aktif'
+}
+
+Table password_reset_tokens {
+  email varchar(255) [pk]
+  token varchar(255) [not null]
+  created_at timestamp [null]
+
+  Note: 'Token/OTP sementara untuk fitur lupa kata sandi'
+}
+
+// ============================================================================
+// 2. MASTER DATA & ADMINISTRASI
+// ============================================================================
+
+Table jurusans {
+  id bigint [pk, increment]
+  kode_jurusan varchar(30) [unique, not null]
+  nama_jurusan varchar(255) [not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Master data jurusan atau kompetensi keahlian sekolah'
+}
+
+Table mata_pelajarans {
+  id bigint [pk, increment]
+  kode_mapel varchar(30) [unique, not null]
+  nama_mapel varchar(255) [not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Master data mata pelajaran yang diajarkan'
+}
+
+Table kelas {
+  id bigint [pk, increment]
+  nama_kelas varchar(255) [unique, not null]
+  tingkat varchar(10) [not null]
+  jurusan_id bigint [null]
+  wali_kelas_id bigint [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Master data rombongan belajar beserta jurusan dan wali kelas'
+}
+
+Table guru_kelas_mapels {
+  id bigint [pk, increment]
+  guru_profile_id bigint [not null]
+  kelas_id bigint [null]
+  mata_pelajaran_id bigint [not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (guru_profile_id, kelas_id, mata_pelajaran_id) [unique, name: 'guru_kelas_mapels_assignment_unique']
+  }
+
+  Note: 'Tabel pivot penugasan guru terhadap kelas dan mata pelajaran ampuan'
+}
+
+// ============================================================================
+// 3. AKADEMIK & PENJADWALAN
+// ============================================================================
+
+Table tahun_akademiks {
+  id bigint [pk, increment]
+  nama_tahun varchar(255) [unique, not null]
+  is_active boolean [not null, default: false]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Master tahun ajaran akademik sekolah'
+}
+
+Table semesters {
+  id bigint [pk, increment]
+  tahun_akademik_id bigint [not null]
+  nama varchar(255) [not null]
+  tanggal_mulai date [not null]
+  tanggal_selesai date [not null]
+  is_active boolean [not null, default: false]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (tahun_akademik_id, nama) [unique]
+  }
+
+  Note: 'Periode semester dalam tahun akademik beserta rentang tanggal aktif'
+}
+
+Table pengaturan_jadwals {
+  id bigint [pk, increment]
+  kelas_id bigint [unique, not null]
+  jam_mulai time [not null, default: '07:30:00']
+  durasi_menit smallint [not null, default: 45]
+  jumlah_sesi tinyint [not null, default: 8]
+  hari_aktif json [not null, default: '["Senin","Selasa","Rabu","Kamis","Jumat"]']
+  durasi_per_sesi json [null]
+  sesi_terakhir_per_hari json [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Konfigurasi struktur sesi, hari aktif, dan durasi jadwal per kelas (1-to-1)'
+}
+
+Table jadwal_pelajarans {
+  id bigint [pk, increment]
+  kelas_id bigint [not null]
+  semester_id bigint [null]
+  hari varchar(20) [not null]
+  sesi_ke smallint [not null]
+  jam_mulai time [not null]
+  jam_selesai time [not null]
+  mata_pelajaran_id bigint [null]
+  guru_profile_id bigint [null]
+  jenis varchar(30) [not null, default: 'mapel', note: 'mapel, istirahat, upacara, literasi, ibadah, kegiatan_sekolah, ekstrakurikuler']
+  nama_kegiatan varchar(100) [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (kelas_id, hari, sesi_ke) [unique, name: 'jadwal_pelajaran_kelas_hari_sesi_unique']
+  }
+
+  Note: 'Slot jadwal pelajaran maupun blok kegiatan sekolah per kelas, hari, dan sesi'
+}
+
+// ============================================================================
+// 4. KONTEN MENGAJAR & EVALUASI
+// ============================================================================
+
+Table materi_ajars {
+  id bigint [pk, increment]
+  guru_profile_id bigint [not null]
+  kelas_id bigint [not null]
+  mata_pelajaran_id bigint [not null]
+  semester_id bigint [null]
+  judul varchar(255) [not null]
+  deskripsi text [null]
+  file_path varchar(255) [null]
+  tautan_video varchar(255) [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (guru_profile_id, kelas_id, mata_pelajaran_id) [name: 'materi_teacher_class_subject_idx']
+  }
+
+  Note: 'Materi pembelajaran berupa dokumen atau tautan referensi dari guru'
+}
+
+Table tugas_pelajarans {
+  id bigint [pk, increment]
+  guru_profile_id bigint [not null]
+  kelas_id bigint [not null]
+  mata_pelajaran_id bigint [not null]
+  semester_id bigint [null]
+  jenis jenis_tugas [not null]
+  judul varchar(255) [not null]
+  instruksi text [not null]
+  file_lampiran varchar(255) [null]
+  tenggat_waktu datetime [not null]
+  jumlah_anggota_kelompok int [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (guru_profile_id, kelas_id, mata_pelajaran_id, jenis) [name: 'tugas_teacher_class_subject_type_idx']
+  }
+
+  Note: 'Penugasan individu maupun kelompok yang dibuat oleh guru'
+}
+
+Table pengumpulan_tugas {
+  id bigint [pk, increment]
+  tugas_pelajaran_id bigint [not null]
+  siswa_profile_id bigint [not null]
+  nama_kelompok varchar(255) [null]
+  file_jawaban varchar(255) [null]
+  catatan_siswa text [null]
+  waktu_kumpul datetime [null]
+  nilai int [null]
+  feedback_guru text [null]
+  status status_pengumpulan_tugas [not null, default: 'dikumpulkan']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (tugas_pelajaran_id, status)
+  }
+
+  Note: 'Pengumpulan jawaban tugas siswa beserta nilai dan umpan balik guru'
+}
+
+Table evaluasis {
+  id bigint [pk, increment]
+  guru_profile_id bigint [not null]
+  kelas_id bigint [not null]
+  mata_pelajaran_id bigint [not null]
+  semester_id bigint [null]
+  kategori kategori_evaluasi [not null]
+  judul varchar(255) [not null]
+  deskripsi text [null]
+  waktu_mulai datetime [not null]
+  waktu_selesai datetime [not null]
+  durasi_menit int [not null, default: 60]
+  acak_soal boolean [not null, default: false]
+  acak_opsi boolean [not null, default: false]
+  batas_pindah_tab int [null, note: 'Batas pelanggaran anti-curang; null jika bebas']
+  tampilkan_nilai boolean [not null, default: true]
+  tampilkan_pembahasan boolean [not null, default: false]
+  status_publikasi status_publikasi_evaluasi [not null, default: 'terbit']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (guru_profile_id, kelas_id, mata_pelajaran_id, kategori) [name: 'evaluasi_teacher_class_subject_type_idx']
+  }
+
+  Note: 'Header Ujian Resmi dan Quiz beserta jadwal, pengacakan, dan aturan anti-curang'
+}
+
+Table soal_evaluasis {
+  id bigint [pk, increment]
+  evaluasi_id bigint [not null]
+  urutan int [not null, default: 1]
+  tipe_soal varchar(40) [not null, default: 'pilihan_ganda', note: 'pilihan_ganda, pilihan_ganda_kompleks, isian_singkat, esai']
+  pertanyaan text [not null]
+  gambar_soal varchar(255) [null]
+  opsi_jawaban json [null]
+  kunci_jawaban json [null]
+  pembahasan text [null]
+  bobot_nilai int [not null, default: 10]
+  wajib_diisi boolean [not null, default: true]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Note: 'Kartu butir soal evaluasi (PG, PG Kompleks, Isian Singkat, Esai)'
+}
+
+Table hasil_evaluasis {
+  id bigint [pk, increment]
+  evaluasi_id bigint [not null]
+  siswa_profile_id bigint [not null]
+  waktu_mulai datetime [null]
+  waktu_selesai datetime [null]
+  jumlah_pindah_tab int [not null, default: 0]
+  skor_otomatis int [not null, default: 0]
+  skor_esai int [not null, default: 0]
+  total_skor int [not null, default: 0]
+  status status_hasil_evaluasi [not null, default: 'selesai']
+  catatan_guru text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (evaluasi_id, siswa_profile_id) [unique, name: 'hasil_evaluasi_siswa_unique']
+  }
+
+  Note: 'Rekap pengerjaan ujian/quiz siswa beserta skor otomatis, skor esai, dan pelanggaran tab'
+}
+
+Table jawaban_evaluasis {
+  id bigint [pk, increment]
+  hasil_evaluasi_id bigint [not null]
+  soal_evaluasi_id bigint [not null]
+  jawaban_siswa json [null]
+  is_benar boolean [null]
+  skor_diperoleh int [null]
+  catatan_koreksi text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (hasil_evaluasi_id, soal_evaluasi_id) [unique, name: 'jawaban_hasil_soal_unique']
+  }
+
+  Note: 'Detail jawaban siswa per butir soal beserta hasil koreksi otomatis/manual'
+}
+
+// ============================================================================
+// RELASI ANTAR TABEL (FOREIGN KEYS)
+// ============================================================================
+
+// Autentikasi & Profil
+Ref: users.role_id > roles.id [delete: restrict]
+Ref: guru_profiles.user_id - users.id [delete: cascade]
+Ref: siswa_profiles.user_id - users.id [delete: cascade]
+Ref: siswa_profiles.kelas_id > kelas.id [delete: set null]
+
+// Master Data & Administrasi
+Ref: kelas.jurusan_id > jurusans.id [delete: restrict]
+Ref: kelas.wali_kelas_id > guru_profiles.id [delete: set null]
+Ref: guru_kelas_mapels.guru_profile_id > guru_profiles.id [delete: cascade]
+Ref: guru_kelas_mapels.kelas_id > kelas.id [delete: cascade]
+Ref: guru_kelas_mapels.mata_pelajaran_id > mata_pelajarans.id [delete: cascade]
+
+// Akademik & Penjadwalan
+Ref: semesters.tahun_akademik_id > tahun_akademiks.id [delete: cascade]
+Ref: pengaturan_jadwals.kelas_id - kelas.id [delete: cascade]
+Ref: jadwal_pelajarans.kelas_id > kelas.id [delete: cascade]
+Ref: jadwal_pelajarans.semester_id > semesters.id [delete: set null]
+Ref: jadwal_pelajarans.mata_pelajaran_id > mata_pelajarans.id [delete: cascade]
+Ref: jadwal_pelajarans.guru_profile_id > guru_profiles.id [delete: set null]
+
+// Konten Mengajar & Evaluasi
+Ref: materi_ajars.guru_profile_id > guru_profiles.id [delete: cascade]
+Ref: materi_ajars.kelas_id > kelas.id [delete: cascade]
+Ref: materi_ajars.mata_pelajaran_id > mata_pelajarans.id [delete: cascade]
+Ref: materi_ajars.semester_id > semesters.id [delete: set null]
+
+Ref: tugas_pelajarans.guru_profile_id > guru_profiles.id [delete: cascade]
+Ref: tugas_pelajarans.kelas_id > kelas.id [delete: cascade]
+Ref: tugas_pelajarans.mata_pelajaran_id > mata_pelajarans.id [delete: cascade]
+Ref: tugas_pelajarans.semester_id > semesters.id [delete: set null]
+
+Ref: pengumpulan_tugas.tugas_pelajaran_id > tugas_pelajarans.id [delete: cascade]
+Ref: pengumpulan_tugas.siswa_profile_id > siswa_profiles.id [delete: cascade]
+
+Ref: evaluasis.guru_profile_id > guru_profiles.id [delete: cascade]
+Ref: evaluasis.kelas_id > kelas.id [delete: cascade]
+Ref: evaluasis.mata_pelajaran_id > mata_pelajarans.id [delete: cascade]
+Ref: evaluasis.semester_id > semesters.id [delete: set null]
+
+Ref: soal_evaluasis.evaluasi_id > evaluasis.id [delete: cascade]
+
+Ref: hasil_evaluasis.evaluasi_id > evaluasis.id [delete: cascade]
+Ref: hasil_evaluasis.siswa_profile_id > siswa_profiles.id [delete: cascade]
+
+Ref: jawaban_evaluasis.hasil_evaluasi_id > hasil_evaluasis.id [delete: cascade]
+Ref: jawaban_evaluasis.soal_evaluasi_id > soal_evaluasis.id [delete: cascade]
+
+// ============================================================================
+// PENGELOMPOKAN MODUL (TABLE GROUPS)
+// ============================================================================
+
+TableGroup "Autentikasi & Pengguna" {
+  roles
+  users
+  guru_profiles
+  siswa_profiles
+  password_reset_tokens
+}
+
+TableGroup "Master Data & Administrasi" {
+  jurusans
+  mata_pelajarans
+  kelas
+  guru_kelas_mapels
+}
+
+TableGroup "Akademik & Penjadwalan" {
+  tahun_akademiks
+  semesters
+  pengaturan_jadwals
+  jadwal_pelajarans
+}
+
+TableGroup "Konten Mengajar & Evaluasi" {
+  materi_ajars
+  tugas_pelajarans
+  pengumpulan_tugas
+  evaluasis
+  soal_evaluasis
+  hasil_evaluasis
+  jawaban_evaluasis
+}

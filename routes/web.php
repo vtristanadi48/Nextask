@@ -127,15 +127,23 @@ Route::middleware('auth')->group(function () {
                         ->whereNumber('tugasPelajaran')
                         ->name('tugas.destroy');
 
+                    Route::get('/evaluasi/buat', 'createEvaluasi')->name('evaluasi.create');
                     Route::post('/evaluasi/{kategori}', 'storeEvaluasi')
                         ->whereIn('kategori', ['ujian', 'quiz'])
                         ->name('evaluasi.store');
+                    Route::get('/evaluasi/{evaluasi}/edit', 'editEvaluasi')
+                        ->whereNumber('evaluasi')
+                        ->name('evaluasi.edit');
                     Route::put('/evaluasi/{evaluasi}', 'updateEvaluasi')
                         ->whereNumber('evaluasi')
                         ->name('evaluasi.update');
                     Route::delete('/evaluasi/{evaluasi}', 'destroyEvaluasi')
                         ->whereNumber('evaluasi')
                         ->name('evaluasi.destroy');
+                    Route::patch('/evaluasi/{evaluasi}/hasil/{hasilEvaluasi}/koreksi', 'gradeEvaluasiAttempt')
+                        ->whereNumber('evaluasi')
+                        ->whereNumber('hasilEvaluasi')
+                        ->name('evaluasi.koreksi');
                     Route::post('/evaluasi/{evaluasi}/soal', 'storeSoal')
                         ->whereNumber('evaluasi')
                         ->name('soal.store');

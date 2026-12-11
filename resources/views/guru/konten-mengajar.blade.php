@@ -440,57 +440,96 @@
                 $isExam = $tab === 'ujian';
                 $evaluationTitle = $isExam ? 'Ujian Resmi' : 'Quiz Singkat';
                 $evaluationAction = $isExam ? 'Tambah Ujian' : 'Tambah Quiz';
-                $evaluationStoreUrl = route('guru.konten-mengajar.evaluasi.store', ['kategori' => $tab, ...$filterQuery]);
+                $createEvaluasiUrl = route('guru.konten-mengajar.evaluasi.create', ['kategori' => $tab, ...$filterQuery]);
             @endphp
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <header class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                     <div class="flex flex-col gap-1">
                         <h2 class="text-lg font-bold text-slate-900">{{ $evaluationTitle }}</h2>
-                        <p class="text-sm text-slate-500">Atur jadwal, durasi, publikasi, dan bank soal pilihan ganda.</p>
+                        <p class="text-sm text-slate-500">Atur jadwal, durasi, keamanan anti-curang, dan susun beragam tipe soal interaktif.</p>
                     </div>
                     @if ($assignments->isNotEmpty())
-                        <button class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800" type="button" data-open-content>
+                        <a
+                            class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition {{ $isExam ? 'bg-blue-700 hover:bg-blue-800' : 'bg-amber-600 hover:bg-amber-700' }}"
+                            href="{{ $createEvaluasiUrl }}"
+                        >
                             <span aria-hidden="true">{{ $isExam ? '▤' : 'ϟ' }}</span> {{ $evaluationAction }}
-                        </button>
+                        </a>
                     @endif
                 </header>
                 <div class="flex flex-col gap-4 p-5 sm:p-6">
                     @forelse ($evaluations as $evaluation)
-                        <article class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4">
-                            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                <div class="flex flex-col gap-2">
-                                    <div class="flex flex-wrap gap-2 text-xs font-semibold text-rose-700">
-                                        <span class="rounded-full bg-rose-50 px-2.5 py-1">{{ $evaluation->kelas->nama_kelas }}</span>
-                                        <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $evaluation->mataPelajaran->nama_mapel }}</span>
-                                        <span class="rounded-full bg-emerald-50 px-2.5 py-1">{{ $evaluation->status_publikasi === 'terbit' ? 'Terbit' : 'Draft' }}</span>
+                        @php
+                            $totalBobot = $evaluation->soalEvaluasis->sum('bobot_nilai');
+                            $typeBreakdown = $evaluation->soalEvaluasis->groupBy('tipe_soal')->map->count();
+                        @endphp
+                        <article class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:p-5">
+                            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                <div class="flex flex-col gap-2.5">
+                                    <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                                        <span class="rounded-full px-2.5 py-1 {{ $isExam ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700' }}">
+                                            {{ $evaluation->kelas->nama_kelas }}
+                                        </span>
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
+                                            {{ $evaluation->mataPelajaran->nama_mapel }}
+                                        </span>
+                                        <span class="rounded-full px-2.5 py-1 {{ $evaluation->status_publikasi === 'terbit' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">
+                                            {{ $evaluation->status_publikasi === 'terbit' ? 'Terbit' : 'Draft' }}
+                                        </span>
+                                        @if ($evaluation->batas_pindah_tab !== null)
+                                            <span class="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700">
+                                                Anti-Curang · Maks {{ $evaluation->batas_pindah_tab }}x tab
+                                            </span>
+                                        @endif
+                                        @if ($evaluation->acak_soal || $evaluation->acak_opsi)
+                                            <span class="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700">
+                                                {{ $evaluation->acak_soal && $evaluation->acak_opsi ? 'Acak Soal & Opsi' : ($evaluation->acak_soal ? 'Acak Soal' : 'Acak Opsi') }}
+                                            </span>
+                                        @endif
                                     </div>
-                                    <h3 class="font-bold text-slate-900">{{ $evaluation->judul }}</h3>
+
+                                    <h3 class="text-base font-bold text-slate-900">{{ $evaluation->judul }}</h3>
                                     @if ($evaluation->deskripsi)
                                         <p class="text-sm text-slate-600">{{ $evaluation->deskripsi }}</p>
                                     @endif
+
                                     <p class="text-sm text-slate-600">
                                         {{ $evaluation->waktu_mulai->format('d/m/Y H:i') }} – {{ $evaluation->waktu_selesai->format('d/m/Y H:i') }}
                                         <span class="mx-1 text-slate-300">·</span>{{ $evaluation->durasi_menit }} menit
-                                        <span class="mx-1 text-slate-300">·</span>{{ $evaluation->soal_evaluasis_count }} soal
                                     </p>
+
+                                    {{-- Badges: Jumlah Soal, Total Bobot Nilai, dan Tipe Soal --}}
+                                    <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs font-semibold">
+                                        <span class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-700">
+                                            {{ $evaluation->soal_evaluasis_count }} Soal
+                                        </span>
+                                        <span class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-blue-700">
+                                            Total {{ $totalBobot }} Poin
+                                        </span>
+                                        @foreach ($typeBreakdown as $typeKey => $typeCount)
+                                            <span class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-600">
+                                                {{ \App\Models\SoalEvaluasi::TIPE_LABELS[$typeKey] ?? $typeKey }}: {{ $typeCount }}
+                                            </span>
+                                        @endforeach
+                                    </div>
                                 </div>
-                                <div class="flex shrink-0 gap-2">
-                                    <button
-                                        class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                        type="button"
-                                        data-edit-content
-                                        data-id="{{ $evaluation->getKey() }}"
-                                        data-edit-title="Edit {{ $isExam ? 'Ujian' : 'Quiz' }}"
-                                        data-update-url="{{ route('guru.konten-mengajar.evaluasi.update', ['evaluasi' => '__record__', ...$filterQuery]) }}"
-                                        data-kelas="{{ $evaluation->kelas_id }}"
-                                        data-mapel="{{ $evaluation->mata_pelajaran_id }}"
-                                        data-judul="{{ $evaluation->judul }}"
-                                        data-deskripsi="{{ $evaluation->deskripsi }}"
-                                        data-mulai="{{ $evaluation->waktu_mulai->format('Y-m-d\TH:i') }}"
-                                        data-selesai="{{ $evaluation->waktu_selesai->format('Y-m-d\TH:i') }}"
-                                        data-durasi="{{ $evaluation->durasi_menit }}"
-                                        data-status="{{ $evaluation->status_publikasi }}"
-                                    >Edit</button>
+
+                                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                    <a
+                                        class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                                        href="{{ route('guru.konten-mengajar.evaluasi.edit', ['evaluasi' => $evaluation, ...$filterQuery]) }}"
+                                    >Edit Soal</a>
+                                    <a
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                        href="{{ route('guru.konten-mengajar.evaluasi.edit', ['evaluasi' => $evaluation, 'tab' => 'jawaban', ...$filterQuery]) }}"
+                                    >
+                                        <span>Hasil &amp; Koreksi</span>
+                                        @if (($evaluation->perlu_koreksi_count ?? 0) > 0)
+                                            <span class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">{{ $evaluation->perlu_koreksi_count }}</span>
+                                        @elseif (($evaluation->hasil_evaluasis_count ?? 0) > 0)
+                                            <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{{ $evaluation->hasil_evaluasis_count }}</span>
+                                        @endif
+                                    </a>
                                     <form method="POST" action="{{ route('guru.konten-mengajar.evaluasi.destroy', ['evaluasi' => $evaluation, ...$filterQuery]) }}" onsubmit="return confirm('Hapus {{ strtolower($evaluationTitle) }} dan semua soalnya?')">
                                         @csrf
                                         @method('DELETE')
@@ -498,137 +537,42 @@
                                     </form>
                                 </div>
                             </div>
-                            <div class="flex flex-col gap-3 border-t border-slate-100 pt-3">
-                                <button class="w-fit rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50" type="button" data-open-question data-id="{{ $evaluation->getKey() }}" data-title="{{ $evaluation->judul }}">Kelola Soal</button>
-                                @if ($evaluation->soalEvaluasis->isNotEmpty())
-                                    <ol class="flex flex-col gap-3">
-                                        @foreach ($evaluation->soalEvaluasis as $question)
-                                            <li class="rounded-lg bg-slate-50 p-3 text-sm">
-                                                <div class="flex items-start justify-between gap-3">
-                                                    <div class="flex flex-col gap-1.5">
-                                                        <p class="font-semibold text-slate-800">{{ $loop->iteration }}. {{ $question->pertanyaan }}</p>
-                                                        <p class="text-slate-600">A. {{ $question->opsi_a }} · B. {{ $question->opsi_b }}</p>
-                                                        <p class="text-slate-600">C. {{ $question->opsi_c }} · D. {{ $question->opsi_d }}</p>
-                                                        <p class="text-xs text-slate-500">Kunci {{ $question->kunci_jawaban }} · Bobot {{ $question->bobot_nilai }}</p>
-                                                    </div>
-                                                    <form method="POST" action="{{ route('guru.konten-mengajar.soal.destroy', ['evaluasi' => $evaluation, 'soalEvaluasi' => $question, ...$filterQuery]) }}" onsubmit="return confirm('Hapus soal ini?')">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button class="text-xs font-semibold text-rose-700 hover:underline" type="submit">Hapus soal</button>
-                                                    </form>
+
+                            @if ($evaluation->soalEvaluasis->isNotEmpty())
+                                <div class="flex flex-col gap-2 border-t border-slate-100 pt-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pratinjau Butir Soal</p>
+                                    <ol class="flex flex-col gap-2">
+                                        @foreach ($evaluation->soalEvaluasis->take(3) as $question)
+                                            <li class="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                                                <div class="flex flex-col gap-1">
+                                                    <p class="font-semibold text-slate-800">
+                                                        {{ $question->urutan ?: $loop->iteration }}. {{ $question->pertanyaan }}
+                                                    </p>
+                                                    <p class="text-xs text-slate-500">
+                                                        {{ \App\Models\SoalEvaluasi::TIPE_LABELS[$question->tipe_soal] ?? $question->tipe_soal }}
+                                                        · Bobot {{ $question->bobot_nilai }} poin
+                                                    </p>
                                                 </div>
                                             </li>
                                         @endforeach
                                     </ol>
-                                @else
-                                    <p class="text-sm text-slate-500">Belum ada soal. Gunakan Kelola Soal untuk menambah pertanyaan.</p>
-                                @endif
-                            </div>
+                                    @if ($evaluation->soalEvaluasis->count() > 3)
+                                        <a class="w-fit text-xs font-semibold text-blue-700 hover:underline" href="{{ route('guru.konten-mengajar.evaluasi.edit', ['evaluasi' => $evaluation, ...$filterQuery]) }}">
+                                            Lihat semua {{ $evaluation->soalEvaluasis->count() }} soal di Form Builder →
+                                        </a>
+                                    @endif
+                                </div>
+                            @else
+                                <p class="border-t border-slate-100 pt-3 text-sm text-slate-500">
+                                    Belum ada soal. Klik <strong class="text-slate-700">Edit Soal</strong> untuk menyusun kartu pertanyaan.
+                                </p>
+                            @endif
                         </article>
                     @empty
                         <p class="rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">Belum ada {{ strtolower($evaluationTitle) }} pada kelas dan mata pelajaran ini.</p>
                     @endforelse
                 </div>
             </section>
-
-            @if ($assignments->isNotEmpty())
-                <dialog class="m-auto w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
-                    <form class="flex flex-col gap-4 p-5 sm:p-6" id="content-form" method="POST" action="{{ $evaluationStoreUrl }}" data-store-url="{{ $evaluationStoreUrl }}">
-                        @csrf
-                        <input type="hidden" name="_method" value="PUT" data-method-field disabled>
-                        <header class="flex items-start justify-between gap-4">
-                            <div>
-                                <h2 class="text-lg font-bold text-slate-900" data-dialog-title data-create-title="{{ $evaluationAction }}">{{ $evaluationAction }}</h2>
-                                <p class="mt-1 text-sm text-slate-500">Atur kelas, jadwal pelaksanaan, durasi, dan status publikasi.</p>
-                            </div>
-                            <button class="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" type="button" data-close-content aria-label="Tutup">×</button>
-                        </header>
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Judul
-                                <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="judul" required maxlength="255" value="{{ old('judul') }}">
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Kelas
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="kelas_id" required>
-                                    <option value="">Pilih kelas</option>
-                                    @foreach ($kelasOptions as $kelasOption)
-                                        <option value="{{ $kelasOption->getKey() }}" @selected(old('kelas_id') == $kelasOption->getKey())>{{ $kelasOption->nama_kelas }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Mata Pelajaran
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="mata_pelajaran_id" required>
-                                    <option value="">Pilih mata pelajaran</option>
-                                    @foreach ($assignments as $assignment)
-                                        <option value="{{ $assignment->mata_pelajaran_id }}" data-assignment-class="{{ $assignment->kelas_id }}" @selected(old('mata_pelajaran_id') == $assignment->mata_pelajaran_id)>
-                                            {{ $assignmentLabel($assignment->kelas->nama_kelas, $assignment->mataPelajaran->nama_mapel) }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Deskripsi
-                                <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="deskripsi" rows="3">{{ old('deskripsi') }}</textarea>
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Waktu Mulai
-                                <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="datetime-local" name="waktu_mulai" required value="{{ old('waktu_mulai') }}">
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Waktu Selesai
-                                <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="datetime-local" name="waktu_selesai" required value="{{ old('waktu_selesai') }}">
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Durasi (menit)
-                                <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="number" name="durasi_menit" min="1" max="1440" required value="{{ old('durasi_menit', 60) }}">
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Status Publikasi
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="status_publikasi">
-                                    <option value="terbit" @selected(old('status_publikasi', 'terbit') === 'terbit')>Terbit</option>
-                                    <option value="draft" @selected(old('status_publikasi') === 'draft')>Draft</option>
-                                </select>
-                            </label>
-                        </div>
-                        <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                            <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-content>Batal</button>
-                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan</button>
-                        </footer>
-                    </form>
-                </dialog>
-
-                <dialog class="w-[min(48rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-question-dialog>
-                    <form class="flex flex-col gap-4 p-5 sm:p-6" method="POST" action="#" data-question-form data-store-template="{{ route('guru.konten-mengajar.soal.store', ['evaluasi' => '__evaluation__', ...$filterQuery]) }}">
-                        @csrf
-                        <header class="flex items-start justify-between gap-4">
-                            <div>
-                                <h2 class="text-lg font-bold text-slate-900">Kelola Soal</h2>
-                                <p class="mt-1 text-sm text-slate-500" data-question-title></p>
-                            </div>
-                            <button class="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" type="button" data-close-question aria-label="Tutup">×</button>
-                        </header>
-                        <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Pertanyaan
-                            <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="pertanyaan" rows="3" required></textarea>
-                        </label>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            @foreach (['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'D'] as $optionKey => $optionLabel)
-                                <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Opsi {{ $optionLabel }}
-                                    <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="opsi_{{ $optionKey }}" required maxlength="255">
-                                </label>
-                            @endforeach
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Kunci Jawaban
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="kunci_jawaban" required>
-                                    <option value="">Pilih kunci</option>
-                                    @foreach (['A', 'B', 'C', 'D'] as $key)
-                                        <option value="{{ $key }}">{{ $key }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Bobot Nilai
-                                <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="number" name="bobot_nilai" min="1" max="1000" required value="10">
-                            </label>
-                        </div>
-                        <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                            <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-question>Batal</button>
-                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Tambah Soal</button>
-                        </footer>
-                    </form>
-                </dialog>
-            @endif
         @elseif ($tab === 'cek-tugas')
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <header class="flex flex-col gap-2 border-b border-slate-100 p-5 sm:p-6">
@@ -739,7 +683,7 @@
         @endif
     </section>
 
-    @if (in_array($tab, ['materi', 'tugas', 'tugas-kelompok', 'ujian', 'quiz'], true) && $assignments->isNotEmpty())
+    @if (in_array($tab, ['materi', 'tugas', 'tugas-kelompok', 'cek-tugas'], true) && $assignments->isNotEmpty())
         <script>
             (() => {
                 const contentDialog = document.querySelector('[data-content-dialog]');

@@ -1,4 +1,13 @@
-//
+import Alpine from 'alpinejs';
+
+window.Alpine = Alpine;
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (!window.__alpineStarted) {
+        window.__alpineStarted = true;
+        Alpine.start();
+    }
+});
 
 const themePreferenceKey = 'nextask-theme';
 const themeToggle = document.querySelector('[data-theme-toggle]');
