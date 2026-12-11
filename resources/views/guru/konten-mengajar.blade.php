@@ -18,12 +18,25 @@
             'tugas_id' => $selectedTaskId,
         ], fn ($value): bool => $value !== '');
         $contentFormErrorFields = match ($tab) {
-            'materi' => ['kelas_id', 'mata_pelajaran_id', 'semester_id', 'judul', 'deskripsi', 'file', 'tautan_video'],
-            'tugas', 'tugas-kelompok' => ['kelas_id', 'mata_pelajaran_id', 'semester_id', 'judul', 'instruksi', 'file_lampiran', 'tenggat_waktu', 'jumlah_anggota_kelompok'],
-            'ujian', 'quiz' => ['kelas_id', 'mata_pelajaran_id', 'semester_id', 'judul', 'deskripsi', 'waktu_mulai', 'waktu_selesai', 'durasi_menit', 'status_publikasi'],
+            'materi' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'deskripsi', 'file', 'tautan_video'],
+            'tugas', 'tugas-kelompok' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'instruksi', 'file_lampiran', 'tenggat_waktu', 'jumlah_anggota_kelompok'],
+            'ujian', 'quiz' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'deskripsi', 'waktu_mulai', 'waktu_selesai', 'durasi_menit', 'status_publikasi'],
             default => [],
         };
         $assignmentLabel = fn ($kelas, $mapel): string => $kelas.' · '.$mapel;
+        $renderTaskInstruction = static function (string $instruction): string {
+            return str_replace(
+                ['<del>', '</del>'],
+                ['<u>', '</u>'],
+                \Illuminate\Support\Str::markdown($instruction, [
+                    'html_input' => 'strip',
+                    'allow_unsafe_links' => false,
+                    'renderer' => ['soft_break' => '<br>'],
+                ]),
+            );
+        };
+        $oldTaskInstruction = old('instruksi', '');
+        $initialTaskInstructionHtml = $renderTaskInstruction(is_string($oldTaskInstruction) ? $oldTaskInstruction : '');
     @endphp
 
     <section class="mx-auto flex max-w-7xl flex-col gap-6">
@@ -125,7 +138,7 @@
                         <p class="text-sm text-slate-500">Bagikan bahan belajar dan referensi untuk kelas ampuan.</p>
                     </div>
                     @if ($assignments->isNotEmpty())
-                        <button class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700" type="button" data-open-content>
+                        <button class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800" type="button" data-open-content>
                             <span aria-hidden="true">＋</span> Tambah Materi
                         </button>
                     @endif
@@ -151,7 +164,7 @@
                                     <a class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50" href="{{ asset('storage/'.$material->file_path) }}" target="_blank" rel="noopener">Lihat / Unduh File</a>
                                 @endif
                                 @if ($material->tautan_video)
-                                    <a class="rounded-lg border border-violet-200 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50" href="{{ $material->tautan_video }}" target="_blank" rel="noopener noreferrer">Buka Referensi</a>
+                                    <a class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50" href="{{ $material->tautan_video }}" target="_blank" rel="noopener noreferrer">Buka Referensi</a>
                                 @endif
                                 @if (! $material->file_path && ! $material->tautan_video)
                                     <span class="text-xs text-slate-400">Belum ada file atau tautan.</span>
@@ -167,7 +180,6 @@
                                     data-update-url="{{ route('guru.konten-mengajar.materi.update', ['materiAjar' => '__record__', ...$filterQuery]) }}"
                                     data-kelas="{{ $material->kelas_id }}"
                                     data-mapel="{{ $material->mata_pelajaran_id }}"
-                                    data-semester="{{ $material->semester_id }}"
                                     data-judul="{{ $material->judul }}"
                                     data-deskripsi="{{ $material->deskripsi }}"
                                     data-tautan="{{ $material->tautan_video }}"
@@ -186,7 +198,7 @@
             </section>
 
             @if ($assignments->isNotEmpty())
-                <dialog class="w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
+                <dialog class="m-auto w-[min(48rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
                     <form class="flex flex-col gap-4 p-5 sm:p-6" id="content-form" method="POST" enctype="multipart/form-data" action="{{ route('guru.konten-mengajar.materi.store', $filterQuery) }}" data-store-url="{{ route('guru.konten-mengajar.materi.store', $filterQuery) }}">
                         @csrf
                         <input type="hidden" name="_method" value="PUT" data-method-field disabled>
@@ -219,28 +231,20 @@
                                     @endforeach
                                 </select>
                             </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Semester (opsional)
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="semester_id">
-                                    <option value="">Tidak ditentukan</option>
-                                    @foreach ($semesterOptions as $semesterOption)
-                                        <option value="{{ $semesterOption->getKey() }}" @selected(old('semester_id') == $semesterOption->getKey())>{{ $semesterOption->tahunAkademik->nama_tahun }} · {{ $semesterOption->nama }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Deskripsi
+                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Deskripsi
                                 <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="deskripsi" rows="3">{{ old('deskripsi') }}</textarea>
                             </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Upload File
+                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Upload File
                                 <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="file" name="file" accept=".pdf,.ppt,.pptx,.docx">
                                 <span class="text-xs font-normal text-slate-500">Kosongkan saat edit untuk mempertahankan file sebelumnya.</span>
                             </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Link Video / Referensi
+                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Link Video / Referensi
                                 <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="url" name="tautan_video" maxlength="255" value="{{ old('tautan_video') }}" placeholder="https://...">
                             </label>
                         </div>
                         <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
                             <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-content>Batal</button>
-                            <button class="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700" type="submit">Simpan Materi</button>
+                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Materi</button>
                         </footer>
                     </form>
                 </dialog>
@@ -251,7 +255,6 @@
                 $currentTasks = $isGroupTask ? $groupTasks : $individualTasks;
                 $currentTaskKind = $isGroupTask ? 'kelompok' : 'individu';
                 $taskTabLabel = $isGroupTask ? 'Tugas Kelompok' : 'Tugas Individu';
-                $taskColor = $isGroupTask ? 'bg-teal-600 hover:bg-teal-700' : 'bg-indigo-600 hover:bg-indigo-700';
                 $taskStoreUrl = route('guru.konten-mengajar.tugas.store', ['jenis' => $currentTaskKind, ...$filterQuery]);
             @endphp
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -261,13 +264,16 @@
                         <p class="text-sm text-slate-500">Atur instruksi, lampiran, tenggat, dan pantau pengumpulan siswa.</p>
                     </div>
                     @if ($assignments->isNotEmpty())
-                        <button class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition {{ $taskColor }}" type="button" data-open-content>
+                        <button class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800" type="button" data-open-content>
                             <span aria-hidden="true">＋</span> Tambah {{ $isGroupTask ? 'Tugas Kelompok' : 'Tugas' }}
                         </button>
                     @endif
                 </header>
                 <div class="flex flex-col gap-4 p-5 sm:p-6">
                     @forelse ($currentTasks as $task)
+                        @php
+                            $taskInstructionHtml = $renderTaskInstruction($task->instruksi);
+                        @endphp
                         <article class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-start sm:justify-between">
                             <div class="flex flex-col gap-2">
                                 <div class="flex flex-wrap gap-2 text-xs font-semibold text-indigo-700">
@@ -275,7 +281,9 @@
                                     <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $task->mataPelajaran->nama_mapel }}</span>
                                 </div>
                                 <h3 class="font-bold text-slate-900">{{ $task->judul }}</h3>
-                                <p class="whitespace-pre-line text-sm leading-relaxed text-slate-600">{{ $task->instruksi }}</p>
+                                <div class="task-instruction-content text-sm leading-relaxed text-slate-600 [&_a]:text-blue-700 [&_a]:underline [&_h3]:font-semibold [&_h3]:text-slate-800 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
+                                    {!! $taskInstructionHtml !!}
+                                </div>
                                 <p class="text-sm font-semibold text-slate-700">Tenggat: {{ $task->tenggat_waktu->format('d/m/Y H:i') }}</p>
                                 @if ($isGroupTask)
                                     <p class="text-sm text-slate-600">Maksimal {{ $task->jumlah_anggota_kelompok }} anggota per kelompok.</p>
@@ -295,9 +303,8 @@
                                     data-update-url="{{ route('guru.konten-mengajar.tugas.update', ['tugasPelajaran' => '__record__', ...$filterQuery]) }}"
                                     data-kelas="{{ $task->kelas_id }}"
                                     data-mapel="{{ $task->mata_pelajaran_id }}"
-                                    data-semester="{{ $task->semester_id }}"
                                     data-judul="{{ $task->judul }}"
-                                    data-instruksi="{{ $task->instruksi }}"
+                                    data-instruksi-html="{{ $taskInstructionHtml }}"
                                     data-tenggat="{{ $task->tenggat_waktu->format('Y-m-d\TH:i') }}"
                                     data-anggota="{{ $task->jumlah_anggota_kelompok }}"
                                 >Edit</button>
@@ -315,7 +322,7 @@
             </section>
 
             @if ($assignments->isNotEmpty())
-                <dialog class="w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
+                <dialog class="m-auto w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
                     <form class="flex flex-col gap-4 p-5 sm:p-6" id="content-form" method="POST" enctype="multipart/form-data" action="{{ $taskStoreUrl }}" data-store-url="{{ $taskStoreUrl }}">
                         @csrf
                         <input type="hidden" name="_method" value="PUT" data-method-field disabled>
@@ -348,17 +355,35 @@
                                     @endforeach
                                 </select>
                             </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Semester (opsional)
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="semester_id">
-                                    <option value="">Tidak ditentukan</option>
-                                    @foreach ($semesterOptions as $semesterOption)
-                                        <option value="{{ $semesterOption->getKey() }}" @selected(old('semester_id') == $semesterOption->getKey())>{{ $semesterOption->tahunAkademik->nama_tahun }} · {{ $semesterOption->nama }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Instruksi
-                                <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="instruksi" rows="4" required>{{ old('instruksi') }}</textarea>
-                            </label>
+                            <div class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                                <span>Instruksi</span>
+                                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+                                    <div class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2" role="toolbar" aria-label="Format instruksi" data-instruction-toolbar>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Paragraf" title="Paragraf" data-instruction-command="formatBlock" data-instruction-value="P">¶</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Judul 3" title="Judul 3" data-instruction-command="formatBlock" data-instruction-value="H3">H3</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tebal" title="Tebal" data-instruction-command="bold">B</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs italic text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Miring" title="Miring" data-instruction-command="italic">I</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs text-slate-600 underline transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Garis bawah" title="Garis bawah" data-instruction-command="underline">U</button>
+                                        <span class="mx-1 h-5 border-l border-slate-200" aria-hidden="true"></span>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar berpoin" title="Daftar berpoin" data-instruction-command="insertUnorderedList">• Daftar</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Daftar bernomor" title="Daftar bernomor" data-instruction-command="insertOrderedList">1. Daftar</button>
+                                        <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" type="button" aria-label="Tambahkan tautan" title="Tambahkan tautan" data-instruction-command="createLink">Link</button>
+                                    </div>
+                                    <div class="rich-text-editor min-h-32 p-3.5 font-normal leading-relaxed text-slate-700 outline-none [&_h3]:text-base [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+                                        contenteditable="true"
+                                        role="textbox"
+                                        aria-label="Instruksi tugas"
+                                        aria-multiline="true"
+                                        aria-required="true"
+                                        spellcheck="true"
+                                        data-instruction-editor
+                                        data-initial-html="{{ $initialTaskInstructionHtml }}"
+                                        data-placeholder="Tulis instruksi dengan paragraf, daftar, atau penekanan teks..."
+                                    ></div>
+                                </div>
+                                <textarea class="hidden" name="instruksi" data-instruction-input>{{ old('instruksi') }}</textarea>
+                                <p class="hidden text-xs font-normal text-rose-600" data-instruction-error>Instruksi wajib diisi.</p>
+                            </div>
                             @if ($isGroupTask)
                                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Maksimal Anggota per Kelompok
                                     <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="number" min="2" max="100" name="jumlah_anggota_kelompok" required value="{{ old('jumlah_anggota_kelompok') }}">
@@ -375,7 +400,7 @@
                         </div>
                         <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
                             <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-content>Batal</button>
-                            <button class="rounded-xl px-4 py-2.5 text-sm font-semibold text-white {{ $taskColor }}" type="submit">Simpan Tugas</button>
+                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Tugas</button>
                         </footer>
                     </form>
                 </dialog>
@@ -385,7 +410,6 @@
                 $isExam = $tab === 'ujian';
                 $evaluationTitle = $isExam ? 'Ujian Resmi' : 'Quiz Singkat';
                 $evaluationAction = $isExam ? 'Tambah Ujian' : 'Tambah Quiz';
-                $evaluationColor = $isExam ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-500 hover:bg-amber-600';
                 $evaluationStoreUrl = route('guru.konten-mengajar.evaluasi.store', ['kategori' => $tab, ...$filterQuery]);
             @endphp
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -395,7 +419,7 @@
                         <p class="text-sm text-slate-500">Atur jadwal, durasi, publikasi, dan bank soal pilihan ganda.</p>
                     </div>
                     @if ($assignments->isNotEmpty())
-                        <button class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition {{ $evaluationColor }}" type="button" data-open-content>
+                        <button class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800" type="button" data-open-content>
                             <span aria-hidden="true">{{ $isExam ? '▤' : 'ϟ' }}</span> {{ $evaluationAction }}
                         </button>
                     @endif
@@ -430,7 +454,6 @@
                                         data-update-url="{{ route('guru.konten-mengajar.evaluasi.update', ['evaluasi' => '__record__', ...$filterQuery]) }}"
                                         data-kelas="{{ $evaluation->kelas_id }}"
                                         data-mapel="{{ $evaluation->mata_pelajaran_id }}"
-                                        data-semester="{{ $evaluation->semester_id }}"
                                         data-judul="{{ $evaluation->judul }}"
                                         data-deskripsi="{{ $evaluation->deskripsi }}"
                                         data-mulai="{{ $evaluation->waktu_mulai->format('Y-m-d\TH:i') }}"
@@ -479,7 +502,7 @@
             </section>
 
             @if ($assignments->isNotEmpty())
-                <dialog class="w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
+                <dialog class="m-auto w-[min(42rem,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-content-dialog>
                     <form class="flex flex-col gap-4 p-5 sm:p-6" id="content-form" method="POST" action="{{ $evaluationStoreUrl }}" data-store-url="{{ $evaluationStoreUrl }}">
                         @csrf
                         <input type="hidden" name="_method" value="PUT" data-method-field disabled>
@@ -512,14 +535,6 @@
                                     @endforeach
                                 </select>
                             </label>
-                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Semester (opsional)
-                                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal" name="semester_id">
-                                    <option value="">Tidak ditentukan</option>
-                                    @foreach ($semesterOptions as $semesterOption)
-                                        <option value="{{ $semesterOption->getKey() }}" @selected(old('semester_id') == $semesterOption->getKey())>{{ $semesterOption->tahunAkademik->nama_tahun }} · {{ $semesterOption->nama }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
                             <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">Deskripsi
                                 <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="deskripsi" rows="3">{{ old('deskripsi') }}</textarea>
                             </label>
@@ -541,7 +556,7 @@
                         </div>
                         <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
                             <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-content>Batal</button>
-                            <button class="rounded-xl px-4 py-2.5 text-sm font-semibold text-white {{ $evaluationColor }}" type="submit">Simpan</button>
+                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan</button>
                         </footer>
                     </form>
                 </dialog>
@@ -641,7 +656,7 @@
                                     <td class="px-5 py-4">
                                         @if ($submission->status !== 'belum_mengumpulkan')
                                             <button
-                                                class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                                                class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800"
                                                 type="button"
                                                 data-open-grade
                                                 data-url="{{ route('guru.konten-mengajar.pengumpulan.grade', ['pengumpulanTugas' => $submission, ...$filterQuery]) }}"
@@ -686,7 +701,7 @@
                         </label>
                         <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
                             <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-grade>Batal</button>
-                            <button class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700" type="submit">Simpan Nilai</button>
+                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Nilai</button>
                         </footer>
                     </form>
                 </dialog>
@@ -703,6 +718,124 @@
                 const titleField = contentDialog?.querySelector('[data-dialog-title]');
                 const classField = contentForm?.elements.namedItem('kelas_id');
                 const subjectField = contentForm?.elements.namedItem('mata_pelajaran_id');
+                const instructionEditor = contentForm?.querySelector('[data-instruction-editor]');
+                const instructionInput = contentForm?.querySelector('[data-instruction-input]');
+                const instructionToolbar = contentForm?.querySelector('[data-instruction-toolbar]');
+                const instructionError = contentForm?.querySelector('[data-instruction-error]');
+
+                if (instructionEditor && instructionInput && instructionToolbar) {
+                    const escapeInstructionText = (text) => text.replace(/([\\`*_{}\[\]()#+\-.!|<>~+])/g, '\\$1');
+                    const serializeInstructionNode = (node) => {
+                        if (node.nodeType === Node.TEXT_NODE) {
+                            return escapeInstructionText(node.nodeValue || '');
+                        }
+                        if (node.nodeType !== Node.ELEMENT_NODE) {
+                            return '';
+                        }
+
+                        const children = Array.from(node.childNodes, serializeInstructionNode).join('');
+                        switch (node.tagName) {
+                            case 'P':
+                            case 'DIV':
+                                return children.trim() ? `${children.trim()}\n\n` : '';
+                            case 'H3':
+                                return children.trim() ? `### ${children.trim()}\n\n` : '';
+                            case 'STRONG':
+                            case 'B':
+                                return children ? `**${children}**` : '';
+                            case 'EM':
+                            case 'I':
+                                return children ? `*${children}*` : '';
+                            case 'U':
+                                return children ? `~~${children}~~` : '';
+                            case 'BR':
+                                return '  \n';
+                            case 'UL':
+                            case 'OL': {
+                                let itemNumber = 0;
+                                const items = Array.from(node.children)
+                                    .filter((item) => item.tagName === 'LI')
+                                    .map((item) => {
+                                        itemNumber += 1;
+                                        const prefix = node.tagName === 'UL' ? '- ' : `${itemNumber}. `;
+                                        const content = Array.from(item.childNodes, serializeInstructionNode).join('').trim();
+                                        return `${prefix}${content}\n`;
+                                    });
+                                return items.length ? `${items.join('')}\n` : '';
+                            }
+                            case 'A': {
+                                const href = node.getAttribute('href');
+                                if (!href) {
+                                    return children;
+                                }
+                                let safeUrl;
+                                try {
+                                    safeUrl = new URL(href, window.location.origin);
+                                } catch {
+                                    return children;
+                                }
+                                if (!['http:', 'https:', 'mailto:'].includes(safeUrl.protocol)) {
+                                    return children;
+                                }
+                                const label = children.trim() || escapeInstructionText(safeUrl.href);
+                                const destination = safeUrl.href.replace(/[()\\]/g, '\\$&');
+                                return `[${label}](${destination})`;
+                            }
+                            default:
+                                return children;
+                        }
+                    };
+                    const syncInstructionInput = () => {
+                        instructionInput.value = serializeInstructionNode(instructionEditor).trim();
+                    };
+
+                    instructionEditor.innerHTML = instructionEditor.dataset.initialHtml || '';
+                    instructionToolbar.addEventListener('mousedown', (event) => {
+                        if (event.target instanceof Element && event.target.closest('button')) {
+                            event.preventDefault();
+                        }
+                    });
+                    instructionToolbar.addEventListener('click', (event) => {
+                        const button = event.target instanceof Element
+                            ? event.target.closest('[data-instruction-command]')
+                            : null;
+                        if (!button) {
+                            return;
+                        }
+
+                        const command = button.dataset.instructionCommand;
+                        let value = button.dataset.instructionValue || null;
+                        if (command === 'createLink') {
+                            value = window.prompt('Masukkan URL tautan:');
+                            if (!value) {
+                                return;
+                            }
+                        }
+
+                        document.execCommand(command, false, value);
+                        instructionEditor.focus();
+                        instructionEditor.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                    instructionEditor.addEventListener('input', () => {
+                        instructionEditor.removeAttribute('aria-invalid');
+                        instructionError?.classList.add('hidden');
+                    });
+                    instructionEditor.addEventListener('click', (event) => {
+                        const link = event.target instanceof Element ? event.target.closest('a') : null;
+                        if (link) {
+                            event.preventDefault();
+                        }
+                    });
+                    contentForm.addEventListener('submit', (event) => {
+                        syncInstructionInput();
+                        if (!instructionEditor.textContent.trim()) {
+                            event.preventDefault();
+                            instructionEditor.setAttribute('aria-invalid', 'true');
+                            instructionError?.classList.remove('hidden');
+                            instructionEditor.focus();
+                        }
+                    });
+                }
 
                 if (contentDialog && contentForm && methodField && titleField) {
                     const filterSubjectOptions = (clearInvalidSelection) => {
@@ -722,6 +855,12 @@
                     classField.addEventListener('change', () => filterSubjectOptions(true));
                     document.querySelector('[data-open-content]')?.addEventListener('click', () => {
                         contentForm.reset();
+                        if (instructionEditor && instructionInput) {
+                            instructionEditor.replaceChildren();
+                            instructionInput.value = '';
+                            instructionError?.classList.add('hidden');
+                            instructionEditor.removeAttribute('aria-invalid');
+                        }
                         contentForm.action = contentForm.dataset.storeUrl;
                         methodField.disabled = true;
                         titleField.textContent = titleField.dataset.createTitle;
@@ -738,8 +877,13 @@
                             classField.value = button.dataset.kelas;
                             filterSubjectOptions(false);
                             subjectField.value = button.dataset.mapel;
+                            if (instructionEditor && instructionInput) {
+                                instructionEditor.innerHTML = button.dataset.instruksiHtml || '';
+                                instructionInput.value = '';
+                                instructionError?.classList.add('hidden');
+                                instructionEditor.removeAttribute('aria-invalid');
+                            }
                             Object.entries({
-                                semester_id: button.dataset.semester,
                                 judul: button.dataset.judul,
                                 deskripsi: button.dataset.deskripsi,
                                 tautan_video: button.dataset.tautan,

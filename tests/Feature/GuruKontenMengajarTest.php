@@ -359,12 +359,44 @@ class GuruKontenMengajarTest extends TestCase
         ]);
 
         foreach (['materi', 'tugas', 'quiz', 'cek-tugas'] as $tab) {
-            $this->actingAs($teacher)
+            $response = $this->actingAs($teacher)
                 ->get(route('guru.konten-mengajar', ['tab' => $tab]))
-                ->assertOk()
-                ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
-                ->assertDontSee($unsafeText, false);
+                ->assertOk();
+
+            if ($tab !== 'tugas') {
+                $response->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+            }
+
+            $response->assertDontSee($unsafeText, false);
         }
+    }
+
+    public function test_task_instruction_markdown_is_formatted_and_unsafe_markup_is_removed(): void
+    {
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        TugasPelajaran::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas format',
+            'instruksi' => "**Instruksi tebal** _miring_ ~~garis bawah~~\n\nbaris pertama\nbaris kedua\n\n- Langkah satu\n- Langkah dua\n\n[tautan aman](https://example.com) [tautan berbahaya](javascript:alert(1))\n\n<script>alert(1)</script>",
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('data-instruction-editor', false)
+            ->assertSee('aria-label="Format instruksi"', false)
+            ->assertSee('<strong>Instruksi tebal</strong>', false)
+            ->assertSee('<em>miring</em>', false)
+            ->assertSee('<u>garis bawah</u>', false)
+            ->assertSee('<p>baris pertama<br>baris kedua</p>', false)
+            ->assertSee('<ul>', false)
+            ->assertSee('<a href="https://example.com">tautan aman</a>', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('href="javascript:', false);
     }
 
     private function createAssignedTeacher(

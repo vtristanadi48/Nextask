@@ -180,7 +180,7 @@
 
                 <div class="flex justify-end">
                     <button
-                        class="grid size-14 place-items-center rounded-full bg-blue-700 text-white shadow-lg shadow-blue-900/30 transition hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+                        class="grid size-14 place-items-center rounded-full bg-blue-700 text-white shadow-lg shadow-blue-900/30 transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60"
                         type="button"
                         aria-label="Gunakan dan simpan foto ini"
                         data-profile-photo-confirm

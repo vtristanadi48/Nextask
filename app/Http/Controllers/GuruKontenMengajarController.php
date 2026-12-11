@@ -7,7 +7,6 @@ use App\Models\GuruKelasMapel;
 use App\Models\GuruProfile;
 use App\Models\MateriAjar;
 use App\Models\PengumpulanTugas;
-use App\Models\Semester;
 use App\Models\SoalEvaluasi;
 use App\Models\TugasPelajaran;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,7 +73,7 @@ class GuruKontenMengajarController extends Controller
             if ($tab === 'materi') {
                 $materials = MateriAjar::query()
                     ->where('guru_profile_id', $guruProfile->getKey())
-                    ->with(['kelas', 'mataPelajaran', 'semester'])
+                    ->with(['kelas', 'mataPelajaran'])
                     ->when(isset($baseFilters['kelas_id']), fn (Builder $query): Builder => $query->where('kelas_id', $baseFilters['kelas_id']))
                     ->when(isset($baseFilters['mata_pelajaran_id']), fn (Builder $query): Builder => $query->where('mata_pelajaran_id', $baseFilters['mata_pelajaran_id']))
                     ->latest()
@@ -84,7 +83,7 @@ class GuruKontenMengajarController extends Controller
             if (in_array($tab, ['tugas', 'tugas-kelompok', 'cek-tugas'], true)) {
                 $taskQuery = TugasPelajaran::query()
                     ->where('guru_profile_id', $guruProfile->getKey())
-                    ->with(['kelas', 'mataPelajaran', 'semester'])
+                    ->with(['kelas', 'mataPelajaran'])
                     ->withCount([
                         'pengumpulanTugas as jumlah_sudah_mengumpulkan' => fn (Builder $query): Builder => $query
                             ->whereIn('status', ['dikumpulkan', 'dinilai']),
@@ -124,7 +123,7 @@ class GuruKontenMengajarController extends Controller
                 $evaluations = Evaluasi::query()
                     ->where('guru_profile_id', $guruProfile->getKey())
                     ->where('kategori', $tab)
-                    ->with(['kelas', 'mataPelajaran', 'semester', 'soalEvaluasis'])
+                    ->with(['kelas', 'mataPelajaran', 'soalEvaluasis'])
                     ->withCount('soalEvaluasis')
                     ->when(isset($baseFilters['kelas_id']), fn (Builder $query): Builder => $query->where('kelas_id', $baseFilters['kelas_id']))
                     ->when(isset($baseFilters['mata_pelajaran_id']), fn (Builder $query): Builder => $query->where('mata_pelajaran_id', $baseFilters['mata_pelajaran_id']))
@@ -155,7 +154,6 @@ class GuruKontenMengajarController extends Controller
             'assignments' => $assignments,
             'kelasOptions' => $kelasOptions,
             'subjectOptions' => $subjectOptions,
-            'semesterOptions' => Semester::query()->with('tahunAkademik')->orderByDesc('tanggal_mulai')->get(),
             'selectedKelasId' => $filters['kelas_id'] ?? '',
             'selectedMataPelajaranId' => $filters['mata_pelajaran_id'] ?? '',
             'selectedTaskId' => $selectedTaskId ?? '',

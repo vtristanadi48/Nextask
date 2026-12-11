@@ -228,7 +228,7 @@
                                                             <span class="block font-bold" data-session-number>Jam ke-{{ $sesi }}</span>
                                                             <span class="block whitespace-nowrap text-[10px] font-medium text-slate-500" data-session-range>{{ $range['mulai'] }} - {{ $range['selesai'] }} · {{ $range['durasi'] }} menit</span>
                                                         </button>
-                                                        <button class="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900" type="button" data-apply-break-column="{{ $sesi }}" aria-label="Isi kolom ke-{{ $sesi }} dengan istirahat untuk semua hari aktif">Jeda semua hari</button>
+                                                        <button class="mb-2 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900" type="button" data-apply-break-column="{{ $sesi }}" aria-label="Isi kolom ke-{{ $sesi }} dengan istirahat untuk semua hari aktif">Jeda semua hari</button>
                                                     </th>
                                                 @endforeach
                                             </tr>
