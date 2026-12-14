@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\BantuanToken;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
@@ -24,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
     {
         view()->composer('components.dashboard-sidebar', function (View $view): void {
             $user = Auth::user();
-            $pendingHelpTokenCount = $user?->hasRole('admin')
+            $pendingHelpTokenCount = $user instanceof User && $user->hasRole('admin')
                 ? BantuanToken::query()->where('status', 'menunggu')->count()
                 : 0;
 
