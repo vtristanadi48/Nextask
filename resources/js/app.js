@@ -1,6 +1,8 @@
 import Alpine from 'alpinejs';
+import tokenChat from './token-chat';
 
 window.Alpine = Alpine;
+Alpine.data('tokenChat', tokenChat);
 
 document.addEventListener('DOMContentLoaded', () => {
     if (!window.__alpineStarted) {

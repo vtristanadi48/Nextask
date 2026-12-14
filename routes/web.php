@@ -6,9 +6,12 @@ use App\Http\Controllers\AdminAkademikController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminJadwalPelajaranController;
 use App\Http\Controllers\AdminMasterDataController;
+use App\Http\Controllers\AdminPusatBantuanController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BantuanTokenPesanController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\GuruKontenMengajarController;
+use App\Http\Controllers\PusatBantuanController;
 use App\Http\Controllers\SiswaJadwalController;
 use App\Http\Controllers\SiswaPembelajaranController;
 use App\Http\Controllers\SiswaUjianController;
@@ -50,12 +53,35 @@ Route::middleware('auth')->group(function () {
     Route::patch('/pengaturan-akun/password', [AccountSettingsController::class, 'updatePassword'])
         ->middleware('throttle:6,1')
         ->name('account.settings.password');
+    Route::get('/bantuan-pesan/{bantuanTokenPesan}/lampiran', [BantuanTokenPesanController::class, 'download'])
+        ->whereNumber('bantuanTokenPesan')
+        ->name('bantuan-pesan.lampiran');
+    Route::get('/pusat-bantuan/token/{bantuanToken}/pesan', [PusatBantuanController::class, 'messages'])
+        ->whereNumber('bantuanToken')
+        ->name('pusat-bantuan.token.messages');
+    Route::post('/pusat-bantuan/token/{bantuanToken}/pesan', [PusatBantuanController::class, 'storeMessage'])
+        ->whereNumber('bantuanToken')
+        ->name('pusat-bantuan.token.messages.store');
 
     Route::prefix('admin')
         ->name('admin.')
         ->middleware('role:admin')
         ->group(function () {
             Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
+            Route::get('/pusat-bantuan', [AdminPusatBantuanController::class, 'index'])->name('pusat-bantuan');
+            Route::post('/pusat-bantuan/faq', [AdminPusatBantuanController::class, 'storeFaq'])->name('pusat-bantuan.faq.store');
+            Route::put('/pusat-bantuan/faq/{faq}', [AdminPusatBantuanController::class, 'updateFaq'])
+                ->whereNumber('faq')
+                ->name('pusat-bantuan.faq.update');
+            Route::patch('/pusat-bantuan/faq/{faq}/status', [AdminPusatBantuanController::class, 'toggleFaq'])
+                ->whereNumber('faq')
+                ->name('pusat-bantuan.faq.toggle');
+            Route::delete('/pusat-bantuan/faq/{faq}', [AdminPusatBantuanController::class, 'destroyFaq'])
+                ->whereNumber('faq')
+                ->name('pusat-bantuan.faq.destroy');
+            Route::post('/pusat-bantuan/token/{bantuanToken}/selesai', [AdminPusatBantuanController::class, 'closeToken'])
+                ->whereNumber('bantuanToken')
+                ->name('pusat-bantuan.token.close');
             Route::get('/administrasi/kelas/{kelas}', [AdminAdministrasiController::class, 'showClass'])
                 ->whereNumber('kelas')
                 ->name('administrasi.kelas.show');
@@ -108,6 +134,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:guru')
         ->group(function () {
             Route::view('/dashboard', 'guru.dashboard')->name('dashboard');
+            Route::get('/pusat-bantuan', [PusatBantuanController::class, 'index'])->name('pusat-bantuan');
+            Route::post('/pusat-bantuan/token', [PusatBantuanController::class, 'storeToken'])
+                ->name('pusat-bantuan.token.store');
             Route::get('/konten-mengajar', [GuruKontenMengajarController::class, 'index'])
                 ->name('konten-mengajar');
 
@@ -165,6 +194,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:siswa')
         ->group(function () {
             Route::view('/dashboard', 'siswa.dashboard')->name('dashboard');
+            Route::get('/pusat-bantuan', [PusatBantuanController::class, 'index'])->name('pusat-bantuan');
+            Route::post('/pusat-bantuan/token', [PusatBantuanController::class, 'storeToken'])
+                ->name('pusat-bantuan.token.store');
             Route::get('/pembelajaran', [SiswaPembelajaranController::class, 'index'])->name('pembelajaran');
             Route::get('/pembelajaran/materi/{materiAjar}/unduh', [SiswaPembelajaranController::class, 'downloadMaterial'])
                 ->whereNumber('materiAjar')

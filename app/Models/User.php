@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -54,6 +55,16 @@ class User extends Authenticatable
     public function siswaProfile(): HasOne
     {
         return $this->hasOne(SiswaProfile::class);
+    }
+
+    public function bantuanTokens(): HasMany
+    {
+        return $this->hasMany(BantuanToken::class);
+    }
+
+    public function bantuanTokenPesans(): HasMany
+    {
+        return $this->hasMany(BantuanTokenPesan::class);
     }
 
     public function hasRole(string $roleName): bool
