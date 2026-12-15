@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Models\BantuanToken;
+use App\Models\ChatGrup;
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\View\View;
+use Illuminate\View\View as ViewContract;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,13 +25,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        view()->composer('components.dashboard-sidebar', function (View $view): void {
-            $user = Auth::user();
-            $pendingHelpTokenCount = $user instanceof User && $user->hasRole('admin')
-                ? BantuanToken::query()->where('status', 'menunggu')->count()
-                : 0;
+        Gate::define('akses-chat-grup', function (User $user, ChatGrup $grup) {
+            return $grup->isAnggota($user);
+        });
 
-            $view->with('pendingHelpTokenCount', $pendingHelpTokenCount);
+        View::composer('components.dashboard-sidebar', function (ViewContract $view) {
+            $view->with('pendingHelpTokenCount', BantuanToken::query()
+                ->whereIn('status', ['menunggu', 'dibalas'])
+                ->count());
         });
     }
 }

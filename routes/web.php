@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\AdminPusatBantuanController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanTokenPesanController;
+use App\Http\Controllers\ChatGrupController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\GuruKontenMengajarController;
 use App\Http\Controllers\PusatBantuanController;
@@ -224,5 +225,31 @@ Route::middleware('auth')->group(function () {
                 ->name('ujian.hasil');
             Route::get('/jadwal', [SiswaJadwalController::class, 'index'])->name('jadwal');
             Route::get('/jadwal/cetak', [SiswaJadwalController::class, 'print'])->name('jadwal.print');
+        });
+
+    Route::prefix('chat')
+        ->name('chat.')
+        ->middleware('role:admin,guru,siswa')
+        ->group(function () {
+            Route::get('/', [ChatGrupController::class, 'index'])->name('index');
+            Route::post('/pribadi', [ChatGrupController::class, 'storePribadi'])->name('pribadi.store');
+            Route::post('/grup', [ChatGrupController::class, 'store'])->name('grup.store');
+
+            Route::get('/grup/{grup}/pesan', [ChatGrupController::class, 'pesans'])
+                ->whereNumber('grup')
+                ->name('grup.pesans');
+            Route::post('/grup/{grup}/pesan', [ChatGrupController::class, 'storePesan'])
+                ->whereNumber('grup')
+                ->name('grup.pesan.store');
+
+            Route::post('/grup/{grup}/checklist', [ChatGrupController::class, 'storeChecklist'])
+                ->whereNumber('grup')
+                ->name('checklist.store');
+            Route::patch('/checklist/{checklist}/toggle', [ChatGrupController::class, 'toggleChecklist'])
+                ->whereNumber('checklist')
+                ->name('checklist.toggle');
+            Route::delete('/checklist/{checklist}', [ChatGrupController::class, 'destroyChecklist'])
+                ->whereNumber('checklist')
+                ->name('checklist.destroy');
         });
 });

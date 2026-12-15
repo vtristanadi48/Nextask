@@ -12,14 +12,14 @@
             ['label' => 'Administrasi', 'icon' => 'administration', 'route' => 'admin.administrasi'],
             ['label' => 'Akademik', 'icon' => 'calendar', 'route' => 'admin.akademik'],
             ['label' => 'Master Data', 'icon' => 'classes', 'route' => 'admin.master-data'],
-            ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
+            ['label' => 'Diskusi & Chat', 'icon' => 'chat', 'route' => 'chat.index'],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => 'admin.pusat-bantuan'],
         ],
         'guru' => [
             ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => $dashboardRoute],
             ['label' => 'Tahun Ajaran', 'icon' => 'calendar', 'route' => null],
             ['label' => 'Konten Mengajar', 'icon' => 'content', 'route' => 'guru.konten-mengajar'],
-            ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
+            ['label' => 'Diskusi & Chat', 'icon' => 'chat', 'route' => 'chat.index'],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => 'guru.pusat-bantuan'],
         ],
         'siswa' => [
@@ -27,7 +27,7 @@
             ['label' => 'Jadwal Pelajaran', 'icon' => 'calendar', 'route' => 'siswa.jadwal'],
             ['label' => 'Tahun Ajaran', 'icon' => 'calendar', 'route' => null],
             ['label' => 'Materi & Tugas', 'icon' => 'tasks', 'route' => 'siswa.pembelajaran'],
-            ['label' => 'Chat', 'icon' => 'chat', 'route' => null],
+            ['label' => 'Diskusi & Chat', 'icon' => 'chat', 'route' => 'chat.index'],
             ['label' => 'Pusat Bantuan', 'icon' => 'help', 'route' => 'siswa.pusat-bantuan'],
         ],
     ];
@@ -109,7 +109,7 @@
                     @endswitch
                 </span>
                 <span>{{ $item['label'] }}</span>
-                @if ($item['route'] === 'admin.pusat-bantuan' && $pendingHelpTokenCount > 0)
+                @if ($item['route'] === 'admin.pusat-bantuan' && ($pendingHelpTokenCount ?? 0) > 0)
                     <span class="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800" aria-label="{{ $pendingHelpTokenCount }} token menunggu">
                         {{ $pendingHelpTokenCount }}
                     </span>

@@ -12,8 +12,9 @@ class RoleMiddleware
     public function handle(Request $request, Closure $next, string $role): Response
     {
         $user = $request->user();
+        $allowedRoles = explode(',', $role);
 
-        if (! $user instanceof User || ! $user->hasRole($role)) {
+        if (! $user instanceof User || ! in_array($user->role?->name, $allowedRoles, true)) {
             abort(403);
         }
 

@@ -1805,3 +1805,105 @@ html.dark .dashboard-content [class~="disabled:bg-slate-300"]:disabled {
         border-color: #1e293b;
     }
 }
+
+/* ===== Diskusi & Chat (Chat Grup Tugas) ===== */
+.grup-chat-page { padding: 24px 28px 32px; color: #202b3b; }
+.grup-chat-heading h1 { font-size: 1.6rem; font-weight: 700; margin: 4px 0; }
+.grup-chat-eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #2668b5; }
+.grup-chat-heading > p { color: #5b6b82; font-size: .925rem; }
+.grup-chat-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; margin-top: 20px; align-items: start; }
+@media (max-width: 900px) { .grup-chat-grid { grid-template-columns: 1fr; } }
+
+.grup-chat-list { background: #fff; border: 1px solid #d8e5f4; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.grup-chat-list-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.grup-chat-list-header h2 { font-size: 1rem; font-weight: 700; }
+.grup-chat-item { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 1px solid transparent; background: #f7fafd; border-radius: 12px; padding: 10px 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.grup-chat-item:hover { background: #eef5fc; }
+.grup-chat-item.is-active { border-color: #2668b5; background: #e8f1fb; }
+.grup-chat-item-avatar { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; background: #2668b5; color: #fff; font-weight: 700; display: grid; place-items: center; }
+.grup-chat-item-body { min-width: 0; flex: 1; }
+.grup-chat-item-name { display: block; font-weight: 600; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grup-chat-item-meta { display: block; font-size: .75rem; color: #5b6b82; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grup-chat-item-progress { display: block; font-size: .7rem; color: #2668b5; font-weight: 600; margin-top: 2px; }
+.grup-chat-item-time { font-size: .7rem; color: #7a8aa0; }
+.grup-chat-empty { font-size: .85rem; color: #5b6b82; padding: 12px; }
+
+.grup-chat-room { background: #fff; border: 1px solid #d8e5f4; border-radius: 16px; display: flex; flex-direction: column; min-height: 560px; overflow: hidden; }
+.grup-chat-room-placeholder { flex: 1; display: grid; place-items: center; color: #5b6b82; padding: 32px; text-align: center; }
+
+.grup-chat-tugas-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 14px 0; padding: 14px 16px; border-radius: 14px; background: linear-gradient(135deg, #e8f1fb, #f4f9fe); border: 1px solid #bfd8f2; }
+.grup-chat-tugas-label { font-size: .7rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #2668b5; }
+.grup-chat-tugas-info h3 { font-size: 1.05rem; font-weight: 700; margin: 2px 0; }
+.grup-chat-tugas-mapel { font-size: .8rem; color: #5b6b82; }
+.grup-chat-tugas-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge-status { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 12px; font-size: .72rem; font-weight: 700; }
+.badge-status-green { background: #dcfce7; color: #15803d; }
+.badge-status-yellow { background: #fef9c3; color: #a16207; }
+.badge-status-red { background: #fee2e2; color: #b91c1c; }
+.badge-status-blue { background: #dbeafe; color: #1d4ed8; }
+.grup-chat-tugas-open { display: inline-flex; border-radius: 999px; background: #2668b5; color: #fff; font-size: .75rem; font-weight: 600; padding: 6px 14px; }
+.grup-chat-tugas-open:hover { background: #1d5597; }
+
+.grup-chat-room-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 6px; flex-wrap: wrap; }
+.grup-chat-room-toolbar h2 { font-size: 1.05rem; font-weight: 700; }
+.grup-chat-toolbar-actions { display: flex; align-items: center; gap: 8px; }
+.grup-chat-progress-chip { font-size: .72rem; font-weight: 600; color: #2668b5; background: #e8f1fb; border-radius: 999px; padding: 4px 10px; }
+
+.grup-chat-btn-primary { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: #2668b5; color: #fff; font-size: .8rem; font-weight: 600; padding: 8px 14px; cursor: pointer; border: none; }
+.grup-chat-btn-primary:hover { background: #1d5597; }
+.grup-chat-btn-primary:disabled { opacity: .6; cursor: default; }
+.grup-chat-btn-secondary { display: inline-flex; align-items: center; border-radius: 10px; background: #fff; border: 1px solid #bfd8f2; color: #2668b5; font-size: .8rem; font-weight: 600; padding: 8px 14px; cursor: pointer; }
+.grup-chat-btn-secondary:hover { background: #eef5fc; }
+
+.grup-chat-checklist-panel { margin: 8px 14px 0; padding: 14px 16px; border: 1px dashed #bfd8f2; border-radius: 14px; background: #f9fcff; }
+.grup-chat-checklist-progress { display: flex; align-items: center; gap: 10px; }
+.grup-chat-progress-bar { flex: 1; height: 8px; border-radius: 999px; background: #e3edf8; overflow: hidden; }
+.grup-chat-progress-fill { height: 100%; background: #2668b5; border-radius: 999px; transition: width .25s; }
+.grup-chat-progress-text { font-size: .75rem; font-weight: 700; color: #2668b5; white-space: nowrap; }
+.grup-chat-checklist-items { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.grup-chat-checklist-item { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e3edf8; border-radius: 10px; padding: 8px 12px; }
+.grup-chat-checklist-item.is-done .grup-chat-checklist-check span { text-decoration: line-through; color: #7a8aa0; }
+.grup-chat-checklist-check { display: flex; align-items: center; gap: 8px; flex: 1; font-size: .85rem; }
+.grup-chat-checklist-assignee { font-size: .72rem; color: #5b6b82; background: #eef5fc; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.grup-chat-checklist-delete { border: none; background: none; color: #b91c1c; font-size: 1.1rem; cursor: pointer; line-height: 1; padding: 2px 6px; }
+.grup-chat-checklist-empty { font-size: .8rem; color: #7a8aa0; }
+.grup-chat-checklist-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+@media (max-width: 640px) { .grup-chat-checklist-form { grid-template-columns: 1fr; } }
+
+.grup-chat-input { width: 100%; border: 1px solid #d8e5f4; border-radius: 10px; padding: 8px 12px; font-size: .85rem; background: #fff; color: #202b3b; }
+.grup-chat-input:focus { outline: 2px solid #2668b5; outline-offset: -1px; }
+.grup-chat-field-error { font-size: .75rem; color: #b91c1c; margin-top: 4px; }
+.grup-chat-field-hint { font-size: .72rem; color: #7a8aa0; margin-top: 4px; }
+
+.grup-chat-pesans { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; min-height: 240px; }
+.grup-chat-pesan-row { display: flex; }
+.grup-chat-pesan-row.is-mine { justify-content: flex-end; }
+.grup-chat-pesan-bubble { max-width: 72%; border-radius: 14px; padding: 10px 14px; background: #f1f5f9; }
+.grup-chat-pesan-bubble.is-mine { background: #2668b5; color: #fff; }
+.grup-chat-pesan-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.grup-chat-pesan-nama { font-size: .72rem; font-weight: 700; color: #46586e; }
+.grup-chat-pesan-bubble.is-mine .grup-chat-pesan-nama { color: #cfe2f8; }
+.badge-role-guru { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 2px 8px; }
+.grup-chat-pesan-waktu { font-size: .65rem; color: #94a3b8; }
+.grup-chat-pesan-bubble.is-mine .grup-chat-pesan-waktu { color: #b9d4f1; }
+.grup-chat-pesan-teks { margin: 0; font-size: .875rem; white-space: pre-wrap; word-break: break-word; }
+.grup-chat-pesan-lampiran { display: inline-block; margin-top: 6px; font-size: .75rem; font-weight: 600; color: #2668b5; text-decoration: underline; }
+.grup-chat-pesan-bubble.is-mine .grup-chat-pesan-lampiran { color: #e3f0ff; }
+
+.grup-chat-composer { border-top: 1px solid #e3edf8; padding: 12px 16px; }
+.grup-chat-composer-error { font-size: .75rem; color: #b91c1c; margin-bottom: 6px; }
+.grup-chat-composer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; }
+.grup-chat-textarea { width: 100%; resize: none; border: 1px solid #d8e5f4; border-radius: 10px; padding: 10px 12px; font-size: .875rem; font-family: inherit; background: #fff; color: #202b3b; }
+.grup-chat-textarea:focus { outline: 2px solid #2668b5; outline-offset: -1px; }
+.grup-chat-lampiran-btn { display: inline-flex; align-items: center; border: 1px dashed #bfd8f2; border-radius: 10px; padding: 9px 14px; font-size: .78rem; font-weight: 600; color: #2668b5; cursor: pointer; }
+
+.grup-chat-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(15, 30, 50, .45); display: grid; place-items: center; padding: 20px; }
+.grup-chat-modal { width: min(520px, 100%); max-height: 88vh; overflow-y: auto; background: #fff; border-radius: 18px; padding: 20px 22px; box-shadow: 0 24px 60px rgba(15, 30, 50, .25); }
+.grup-chat-modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.grup-chat-modal-header h2 { font-size: 1.1rem; font-weight: 700; }
+.grup-chat-modal-close { border: none; background: none; font-size: 1.4rem; color: #7a8aa0; cursor: pointer; line-height: 1; }
+.grup-chat-form-field { margin-bottom: 14px; }
+.grup-chat-form-field > label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 6px; }
+.grup-chat-member-list { display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; border: 1px solid #e3edf8; border-radius: 10px; padding: 8px 10px; }
+.grup-chat-member-option { display: flex; align-items: center; gap: 10px; font-size: .85rem; padding: 4px 0; cursor: pointer; }
+.grup-chat-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
