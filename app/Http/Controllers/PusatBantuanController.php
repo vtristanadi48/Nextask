@@ -21,16 +21,17 @@ class PusatBantuanController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $activeToken = $user->bantuanTokens()
+        $activeTokenQuery = $user->bantuanTokens()
             ->with([
                 'pesans' => fn (HasMany $query) => $query
                     ->with('user')
                     ->orderBy('created_at')
                     ->orderBy('id'),
             ])
-            ->whereIn('status', ['menunggu', 'dibalas'])
-            ->latest('created_at')
-            ->first();
+            ->whereIn('status', ['menunggu', 'dibalas']);
+        $activeToken = $request->filled('token')
+            ? $activeTokenQuery->whereKey($request->integer('token'))->first()
+            : $activeTokenQuery->latest('created_at')->first();
         $faqs = PusatBantuanFaq::query()
             ->where('is_aktif', true)
             ->whereIn('target_role', [$user->role->name, 'keduanya'])

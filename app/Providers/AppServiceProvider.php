@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\BantuanToken;
 use App\Models\ChatGrup;
 use App\Models\User;
+use App\View\Composers\DashboardNavbarComposer;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -30,9 +31,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('components.dashboard-sidebar', function (ViewContract $view) {
-            $view->with('pendingHelpTokenCount', BantuanToken::query()
-                ->whereIn('status', ['menunggu', 'dibalas'])
-                ->count());
+            $user = auth()->user();
+
+            $view->with('pendingHelpTokenCount', $user?->hasRole('admin')
+                ? BantuanToken::query()->where('status', 'menunggu')->count()
+                : 0);
         });
+
+        View::composer('components.dashboard-navbar', DashboardNavbarComposer::class);
     }
 }

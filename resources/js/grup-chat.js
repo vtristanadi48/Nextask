@@ -22,6 +22,11 @@ export default function grupChat(config) {
 
         tabFilter: 'semua',
         searchQuery: '',
+        chatError: '',
+        removingGrupId: null,
+        previewImageUrl: null,
+        lampiranPreviewUrl: null,
+        pollTimer: null,
 
         get filteredGrups() {
             return this.grups.filter((g) => {
@@ -48,15 +53,79 @@ export default function grupChat(config) {
 
         init() {
             this.scrollToBottom();
-            window.setInterval(() => {
+            this.pollTimer = window.setInterval(() => {
                 if (!document.hidden) {
                     this.poll();
                 }
             }, 4000);
         },
 
+        destroy() {
+            window.clearInterval(this.pollTimer);
+            if (this.lampiranPreviewUrl) {
+                URL.revokeObjectURL(this.lampiranPreviewUrl);
+            }
+        },
+
+        initials(name) {
+            return (name ?? '')
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part.charAt(0))
+                .join('')
+                .toUpperCase();
+        },
+
         pilihGrup(grupId) {
             window.location.href = `${this.routes.index}?grup=${grupId}`;
+        },
+
+        async hapusGrup(grup) {
+            if (this.removingGrupId || !window.confirm(`Hapus obrolan "${grup.displayName}" dari daftar Anda?`)) {
+                return;
+            }
+
+            this.removingGrupId = grup.id;
+            this.chatError = '';
+
+            try {
+                const response = await fetch(
+                    grup.hideUrl ?? this.routes.hideGrup.replace(':id', grup.id),
+                    {
+                        method: 'DELETE',
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                        },
+                        credentials: 'same-origin',
+                    },
+                );
+                const result = await response.json().catch(() => null);
+
+                if (!response.ok || result?.deleted !== true) {
+                    throw new Error(result?.message ?? 'Obrolan gagal dihapus dari daftar.');
+                }
+
+                this.grups = this.grups.filter((item) => item.id !== grup.id);
+
+                if (Number(this.selectedId) === Number(grup.id)) {
+                    this.selectedId = null;
+                    this.selectedTipe = null;
+                    this.pesans = [];
+                    this.lastPesanId = 0;
+                    this.checklists = [];
+                    this.draft = '';
+                    this.hapusLampiran();
+                    window.history.replaceState({}, '', this.routes.index);
+                }
+            } catch (error) {
+                this.chatError = error instanceof Error ? error.message : 'Obrolan gagal dihapus dari daftar.';
+                console.error('Hapus obrolan gagal.', error);
+            } finally {
+                this.removingGrupId = null;
+            }
         },
 
         async poll() {
@@ -146,8 +215,7 @@ export default function grupChat(config) {
                 }
 
                 this.draft = '';
-                this.lampiranFile = null;
-                this.$refs.lampiranInput.value = '';
+                this.hapusLampiran();
             } catch (error) {
                 this.sendingError = 'Pesan gagal dikirim karena koneksi bermasalah.';
                 console.error('Kirim pesan gagal.', error);
@@ -157,7 +225,59 @@ export default function grupChat(config) {
         },
 
         onLampiranChange(event) {
-            this.lampiranFile = event.target instanceof HTMLInputElement ? event.target.files?.[0] ?? null : null;
+            const file = event.target instanceof HTMLInputElement ? event.target.files?.[0] ?? null : null;
+            this.setLampiran(file);
+        },
+
+        onPaste(event) {
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+            const imageItem = Array.from(event.clipboardData?.items ?? [])
+                .find((item) => item.kind === 'file' && allowedTypes.includes(item.type));
+            const file = imageItem?.getAsFile();
+
+            if (!file) {
+                return;
+            }
+
+            event.preventDefault();
+            const extension = file.type.split('/')[1] === 'jpeg' ? 'jpg' : file.type.split('/')[1];
+            const clipboardFile = file.name
+                ? file
+                : new File([file], `clipboard-${Date.now()}.${extension}`, { type: file.type });
+
+            this.setLampiran(clipboardFile);
+        },
+
+        setLampiran(file) {
+            if (this.lampiranPreviewUrl) {
+                URL.revokeObjectURL(this.lampiranPreviewUrl);
+            }
+
+            this.lampiranFile = file;
+            this.lampiranPreviewUrl = file?.type.startsWith('image/')
+                ? URL.createObjectURL(file)
+                : null;
+        },
+
+        hapusLampiran() {
+            if (this.lampiranPreviewUrl) {
+                URL.revokeObjectURL(this.lampiranPreviewUrl);
+            }
+
+            this.lampiranFile = null;
+            this.lampiranPreviewUrl = null;
+
+            if (this.$refs.lampiranInput) {
+                this.$refs.lampiranInput.value = '';
+            }
+        },
+
+        bukaPreview(url) {
+            this.previewImageUrl = url;
+        },
+
+        tutupPreview() {
+            this.previewImageUrl = null;
         },
 
         onEnterKey(event) {

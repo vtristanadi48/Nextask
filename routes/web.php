@@ -10,9 +10,12 @@ use App\Http\Controllers\AdminPusatBantuanController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanTokenPesanController;
 use App\Http\Controllers\ChatGrupController;
+use App\Http\Controllers\DashboardNotificationController;
 use App\Http\Controllers\ForgotPasswordController;
+use App\Http\Controllers\GuruDashboardController;
 use App\Http\Controllers\GuruKontenMengajarController;
 use App\Http\Controllers\PusatBantuanController;
+use App\Http\Controllers\SiswaDashboardController;
 use App\Http\Controllers\SiswaJadwalController;
 use App\Http\Controllers\SiswaPembelajaranController;
 use App\Http\Controllers\SiswaUjianController;
@@ -46,6 +49,8 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/dashboard/notifications/read', [DashboardNotificationController::class, 'markAllRead'])
+        ->name('dashboard.notifications.read');
     Route::get('/pengaturan-akun', [AccountSettingsController::class, 'index'])->name('account.settings');
     Route::patch('/pengaturan-akun/foto', [AccountSettingsController::class, 'updateProfilePhoto'])
         ->name('account.settings.photo');
@@ -134,7 +139,7 @@ Route::middleware('auth')->group(function () {
         ->name('guru.')
         ->middleware('role:guru')
         ->group(function () {
-            Route::view('/dashboard', 'guru.dashboard')->name('dashboard');
+            Route::get('/dashboard', [GuruDashboardController::class, 'index'])->name('dashboard');
             Route::get('/pusat-bantuan', [PusatBantuanController::class, 'index'])->name('pusat-bantuan');
             Route::post('/pusat-bantuan/token', [PusatBantuanController::class, 'storeToken'])
                 ->name('pusat-bantuan.token.store');
@@ -194,7 +199,7 @@ Route::middleware('auth')->group(function () {
         ->name('siswa.')
         ->middleware('role:siswa')
         ->group(function () {
-            Route::view('/dashboard', 'siswa.dashboard')->name('dashboard');
+            Route::get('/dashboard', [SiswaDashboardController::class, 'index'])->name('dashboard');
             Route::get('/pusat-bantuan', [PusatBantuanController::class, 'index'])->name('pusat-bantuan');
             Route::post('/pusat-bantuan/token', [PusatBantuanController::class, 'storeToken'])
                 ->name('pusat-bantuan.token.store');
@@ -241,6 +246,9 @@ Route::middleware('auth')->group(function () {
             Route::post('/grup/{grup}/pesan', [ChatGrupController::class, 'storePesan'])
                 ->whereNumber('grup')
                 ->name('grup.pesan.store');
+            Route::delete('/grup/{grup}/sembunyikan', [ChatGrupController::class, 'hide'])
+                ->whereNumber('grup')
+                ->name('grup.hide');
 
             Route::post('/grup/{grup}/checklist', [ChatGrupController::class, 'storeChecklist'])
                 ->whereNumber('grup')

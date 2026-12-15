@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'chat_grup_id',
     'user_id',
     'role_grup',
+    'last_read_message_id',
 ])]
 class ChatGrupAnggota extends Model
 {

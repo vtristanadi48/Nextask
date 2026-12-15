@@ -4,6 +4,12 @@
     $selectedGrup = $selected;
     $tugas = $selectedGrup?->tugas;
     $isPribadi = $selectedGrup?->tipe === 'pribadi';
+    $isTugasKelompok = $selectedGrup?->tipe === 'tugas_kelompok';
+    $inisialNama = fn (string $name): string => collect(explode(' ', trim($name)))
+        ->filter()
+        ->take(2)
+        ->map(fn (string $part) => mb_substr($part, 0, 1))
+        ->implode('');
     $pengumpulanSaya = null;
 
     if ($tugas !== null && auth()->user()->hasRole('siswa')) {
@@ -26,9 +32,12 @@
             $lawan = $g->anggota->first(fn ($a) => $a->user_id !== auth()->id())?->user;
             $displayName = $lawan?->name ?? $g->nama_grup;
             $roleName = $lawan?->role?->name ?? null;
-            $meta = $roleName ? ucfirst($roleName) : 'Chat Pribadi';
+            $avatarUrl = $lawan?->profile_photo_url;
+            $meta = 'Pribadi';
         } else {
             $displayName = $g->nama_grup;
+            $roleName = null;
+            $avatarUrl = $g->pembuat?->profile_photo_url;
             $meta = $g->tugas !== null ? 'Tugas: ' . $g->tugas->judul : 'Grup Tugas';
         }
         $lastMsg = $g->pesanTerakhir instanceof \Illuminate\Database\Eloquent\Collection
@@ -39,11 +48,13 @@
             'tipe' => $g->tipe,
             'displayName' => $displayName,
             'meta' => $meta,
-            'roleName' => $isPribadi ? ($g->anggota->first(fn ($a) => $a->user_id !== auth()->id())?->user?->role?->name ?? null) : null,
+            'avatarUrl' => $avatarUrl,
+            'roleName' => $roleName,
             'anggotaCount' => $g->anggota->count(),
             'checklistsTotal' => $g->checklists_count ?? 0,
             'checklistsDone' => $g->checklists_selesai_count ?? 0,
             'lastTime' => $lastMsg?->created_at?->format('H:i'),
+            'hideUrl' => route('chat.grup.hide', ['grup' => $g->id]),
         ];
     })->values()->all();
 @endphp
@@ -59,16 +70,7 @@
         selectedId: {{ $selectedGrup?->id ?? 'null' }},
         selectedTipe: @js($selectedGrup?->tipe ?? null),
         currentUserId: {{ auth()->id() }},
-        initialPesans: @js($selectedGrup?->pesans?->map(fn ($p) => [
-            'id' => $p->id,
-            'user_id' => $p->user_id,
-            'nama' => $p->pengirim?->name ?? 'Pengguna',
-            'role' => $p->pengirim?->role?->name ?? null,
-            'is_guru' => $p->pengirim?->hasRole('guru'),
-            'pesan' => $p->pesan,
-            'lampiran_url' => $p->lampiran ? Storage::disk('public')->url($p->lampiran) : null,
-            'created_at' => optional($p->created_at)->format('H:i'),
-        ])->values()->all() ?? []),
+        initialPesans: @js($initialPesans),
         initialLastId: @js($selectedGrup?->pesans?->max('id') ?? 0),
         initialChecklists: @js($selectedGrup?->checklists?->map(fn ($c) => [
             'id' => $c->id,
@@ -85,6 +87,7 @@
         ])->values()->all() ?? []),
         routes: {
             index: '{{ route('chat.index') }}',
+            hideGrup: '{{ url('/chat/grup') }}/:id/sembunyikan',
             pesans: '{{ $selectedGrup ? route('chat.grup.pesans', ['grup' => $selectedGrup->id]) : '' }}',
             kirimPesan: '{{ $selectedGrup ? route('chat.grup.pesan.store', ['grup' => $selectedGrup->id]) : '' }}',
             checklistStore: '{{ $selectedGrup ? route('chat.checklist.store', ['grup' => $selectedGrup->id]) : '' }}',
@@ -116,6 +119,7 @@
                         </button>
                     </div>
                 </div>
+                <p class="grup-chat-error" x-show="chatError" x-text="chatError" role="alert"></p>
 
                 {{-- Pencarian --}}
                 <div class="grup-chat-search-wrap">
@@ -142,55 +146,75 @@
                 </div>
 
                 {{-- Daftar Obrolan --}}
-                <template x-for="grup in filteredGrups" :key="grup.id">
-                    <button
-                        type="button"
-                        class="grup-chat-item"
-                        :class="{{ $selectedGrup?->id ?? 'null' }} === grup.id ? 'is-active' : ''"
-                        @click="pilihGrup(grup.id)"
-                    >
-                        <span class="grup-chat-item-avatar" aria-hidden="true"
-                            :class="grup.tipe === 'pribadi' ? 'avatar-pribadi' : 'avatar-grup'"
-                            x-text="grup.displayName.charAt(0).toUpperCase()">
-                        </span>
-                        <span class="grup-chat-item-body">
-                            <span class="grup-chat-item-name-row">
-                                <span class="grup-chat-item-name" x-text="grup.displayName"></span>
-                                <span
-                                    x-show="grup.tipe === 'pribadi' && grup.roleName"
-                                    class="badge-role-inline"
-                                    :class="`badge-role-${grup.roleName}`"
-                                    x-text="roleLabelText(grup.roleName)"
-                                ></span>
-                            </span>
-                            <span class="grup-chat-item-meta" x-text="grup.meta"></span>
-                            <span
-                                x-show="grup.tipe === 'tugas_kelompok' && grup.checklistsTotal > 0"
-                                class="grup-chat-item-progress"
-                                x-text="`${grup.checklistsDone}/${grup.checklistsTotal} checklist selesai`"
-                            ></span>
-                        </span>
-                        <span class="grup-chat-item-time" x-text="grup.lastTime ?? ''" x-show="grup.lastTime"></span>
-                    </button>
-                </template>
+                <div class="grup-chat-items">
+                    <template x-for="grup in filteredGrups" :key="grup.id">
+                        <div class="grup-chat-item-row" :class="selectedId === grup.id ? 'is-active' : ''">
+                            <button
+                                type="button"
+                                class="grup-chat-item"
+                                @click="pilihGrup(grup.id)"
+                            >
+                                <span class="grup-chat-item-avatar" aria-hidden="true">
+                                    <img
+                                        x-show="grup.avatarUrl"
+                                        :src="grup.avatarUrl"
+                                        alt=""
+                                        class="grup-chat-avatar-image"
+                                    >
+                                    <span x-show="!grup.avatarUrl" x-text="initials(grup.displayName)"></span>
+                                </span>
+                                <span class="grup-chat-item-body">
+                                    <span class="grup-chat-item-name-row">
+                                        <span class="grup-chat-item-name" x-text="grup.displayName"></span>
+                                        <span
+                                            x-show="grup.tipe === 'pribadi' && grup.roleName"
+                                            class="badge-role-inline"
+                                            :class="roleLabelClass(grup.roleName)"
+                                            x-text="roleLabelText(grup.roleName)"
+                                        ></span>
+                                    </span>
+                                    <span class="grup-chat-item-meta" x-text="grup.meta"></span>
+                                    <span
+                                        x-show="grup.tipe === 'tugas_kelompok' && grup.checklistsTotal > 0"
+                                        class="grup-chat-item-progress"
+                                        x-text="`${grup.checklistsDone}/${grup.checklistsTotal} checklist selesai`"
+                                    ></span>
+                                </span>
+                                <span class="grup-chat-item-time" x-text="grup.lastTime ?? ''" x-show="grup.lastTime"></span>
+                            </button>
+                            <button
+                                type="button"
+                                class="grup-chat-item-remove"
+                                :aria-label="`Hapus obrolan ${grup.displayName} dari daftar`"
+                                :disabled="removingGrupId === grup.id"
+                                @click.stop="hapusGrup(grup)"
+                                title="Keluar atau sembunyikan obrolan"
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </template>
 
-                <p x-show="filteredGrups.length === 0" class="grup-chat-empty">
-                    Belum ada obrolan. Mulai <strong>Chat Baru</strong> atau <strong>Buat Grup</strong>.
-                </p>
+                    <p x-show="filteredGrups.length === 0" class="grup-chat-empty">
+                        Belum ada obrolan. Mulai <strong>Chat Baru</strong> atau <strong>Buat Grup</strong>.
+                    </p>
+                </div>
             </aside>
 
             {{-- Panel Kanan / Ruang Chat --}}
             <section class="grup-chat-room" aria-label="Ruang obrolan">
-                @if ($selectedGrup === null)
-                    <div class="grup-chat-room-placeholder">
-                        <svg viewBox="0 0 48 48" fill="none" width="48" height="48" aria-hidden="true">
-                            <path d="M40 23a16 16 0 0 1-16 16H12L6 44V24A16 16 0 0 1 22 8h2a16 16 0 0 1 16 15Z" stroke="currentColor" stroke-width="2"/>
-                        </svg>
-                        <p>Pilih obrolan di panel kiri, atau mulai satu yang baru.</p>
-                    </div>
-                @else
+                <div class="grup-chat-room-placeholder" x-show="!selectedId" x-cloak>
+                    <svg viewBox="0 0 48 48" fill="none" width="48" height="48" aria-hidden="true">
+                        <path d="M40 23a16 16 0 0 1-16 16H12L6 44V24A16 16 0 0 1 22 8h2a16 16 0 0 1 16 15Z" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <p>Pilih obrolan untuk mulai berdiskusi.</p>
+                </div>
+                @if ($selectedGrup !== null)
+                <div class="grup-chat-room-content" x-show="selectedId" x-cloak>
                     {{-- Kartu Info Tugas: hanya untuk grup tugas --}}
-                    @if ($tugas !== null && ! $isPribadi)
+                    @if ($tugas !== null && $isTugasKelompok)
                         <article class="grup-chat-tugas-card" x-data="{
                             deadline: {{ $tugas->tenggat_waktu?->timestamp ?? 'null' }} * 1000,
                             lewat: false,
@@ -249,21 +273,37 @@
                         @if ($isPribadi && $lawan !== null)
                             <div class="grup-chat-room-toolbar-identity">
                                 <span class="grup-chat-room-avatar avatar-pribadi">
-                                    {{ strtoupper(mb_substr($lawan->name, 0, 1)) }}
+                                    @if ($lawan->profile_photo_url)
+                                        <img src="{{ $lawan->profile_photo_url }}" alt="" class="grup-chat-avatar-image">
+                                    @else
+                                        <span>{{ strtoupper($inisialNama($lawan->name)) }}</span>
+                                    @endif
                                 </span>
-                                <span>
+                                <span class="grup-chat-room-identity-copy">
                                     <span class="grup-chat-room-name">{{ $lawan->name }}</span>
                                     @php $lawanRole = $lawan->role?->name; @endphp
                                     @if ($lawanRole)
-                                        <span class="badge-role-inline badge-role-{{ $lawanRole }}">{{ ucfirst($lawanRole) }}</span>
+                                        <span class="badge-role-inline {{ 'badge-role-'.$lawanRole }}">{{ ucfirst($lawanRole) }}</span>
                                     @endif
                                 </span>
                             </div>
                         @else
-                            <h2>{{ $selectedGrup->nama_grup }}</h2>
+                            <div class="grup-chat-room-toolbar-identity">
+                                <span class="grup-chat-room-avatar avatar-grup">
+                                    @if ($selectedGrup->pembuat?->profile_photo_url)
+                                        <img src="{{ $selectedGrup->pembuat->profile_photo_url }}" alt="" class="grup-chat-avatar-image">
+                                    @else
+                                        <span>{{ strtoupper($inisialNama($selectedGrup->nama_grup)) }}</span>
+                                    @endif
+                                </span>
+                                <span class="grup-chat-room-identity-copy">
+                                    <span class="grup-chat-room-name">{{ $selectedGrup->nama_grup }}</span>
+                                    <span class="grup-chat-room-subtitle">{{ $selectedGrup->anggota->count() }} anggota</span>
+                                </span>
+                            </div>
                         @endif
 
-                        @if (! $isPribadi)
+                        @if ($isTugasKelompok)
                         <div class="grup-chat-toolbar-actions">
                             <span class="grup-chat-progress-chip" x-text="`${progress().selesai}/${progress().total} selesai — ${progress().persen}%`"></span>
                             <button type="button" class="grup-chat-btn-secondary" @click="checklistOpen = !checklistOpen">
@@ -274,7 +314,7 @@
                     </div>
 
                     {{-- Panel Checklist: hanya untuk grup tugas --}}
-                    @if (! $isPribadi)
+                    @if ($isTugasKelompok)
                     <div class="grup-chat-checklist-panel" x-show="checklistOpen" x-cloak x-transition>
                         <div class="grup-chat-checklist-progress">
                             <div class="grup-chat-progress-bar" aria-hidden="true">
@@ -332,6 +372,19 @@
                                 class="grup-chat-pesan-row"
                                 :class="pesan.user_id === currentUserId ? 'is-mine' : ''"
                             >
+                                <span
+                                    class="grup-chat-message-avatar"
+                                    x-show="pesan.user_id !== currentUserId"
+                                    aria-hidden="true"
+                                >
+                                    <img
+                                        x-show="pesan.avatar_url"
+                                        :src="pesan.avatar_url"
+                                        alt=""
+                                        class="grup-chat-avatar-image"
+                                    >
+                                    <span x-show="!pesan.avatar_url" x-text="initials(pesan.nama)"></span>
+                                </span>
                                 <div class="grup-chat-pesan-bubble" :class="pesan.user_id === currentUserId ? 'is-mine' : ''">
                                     <div class="grup-chat-pesan-meta">
                                         <span class="grup-chat-pesan-nama" x-text="pesan.nama"></span>
@@ -344,12 +397,37 @@
                                         <span class="grup-chat-pesan-waktu" x-text="pesan.created_at"></span>
                                     </div>
                                     <p class="grup-chat-pesan-teks" x-show="pesan.pesan" x-text="pesan.pesan"></p>
-                                    <a
-                                        x-show="pesan.lampiran_url"
-                                        :href="pesan.lampiran_url"
-                                        target="_blank"
-                                        class="grup-chat-pesan-lampiran"
-                                    >Lihat lampiran</a>
+                                    <template x-if="pesan.lampiran_url && pesan.lampiran_is_image">
+                                        <button
+                                            type="button"
+                                            class="grup-chat-image-button"
+                                            @click="bukaPreview(pesan.lampiran_url)"
+                                            :aria-label="`Lihat gambar dari ${pesan.nama} dalam ukuran penuh`"
+                                        >
+                                            <img
+                                                :src="pesan.lampiran_url"
+                                                :alt="`Gambar dari ${pesan.nama}`"
+                                                class="grup-chat-message-image"
+                                                loading="lazy"
+                                            >
+                                        </button>
+                                    </template>
+                                    <template x-if="pesan.lampiran_url && !pesan.lampiran_is_image">
+                                        <a
+                                            :href="pesan.lampiran_url"
+                                            :download="pesan.lampiran_name"
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="grup-chat-file-card"
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                                <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/>
+                                                <path d="M14 4v4h4M9 13h6M9 16h6"/>
+                                            </svg>
+                                            <span class="grup-chat-file-name" x-text="pesan.lampiran_name"></span>
+                                            <span class="grup-chat-file-download">Unduh</span>
+                                        </a>
+                                    </template>
                                 </div>
                             </div>
                         </template>
@@ -361,10 +439,21 @@
                     {{-- Komposer --}}
                     <form class="grup-chat-composer" @submit.prevent="kirimPesan">
                         <p class="grup-chat-composer-error" x-show="sendingError" x-text="sendingError"></p>
+                        <div class="grup-chat-attachment-preview" x-show="lampiranFile" x-cloak>
+                            <img
+                                x-show="lampiranPreviewUrl"
+                                :src="lampiranPreviewUrl"
+                                alt="Pratinjau lampiran"
+                                class="grup-chat-attachment-thumbnail"
+                            >
+                            <span class="grup-chat-attachment-preview-name" x-text="lampiranFile?.name ?? ''"></span>
+                            <button type="button" class="grup-chat-attachment-remove" @click="hapusLampiran" aria-label="Batalkan lampiran">&times;</button>
+                        </div>
                         <div class="grup-chat-composer-row">
                             <textarea
                                 x-model="draft"
                                 @keydown.enter="onEnterKey($event)"
+                                @paste="onPaste($event)"
                                 placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)"
                                 rows="2"
                                 class="grup-chat-textarea"
@@ -377,6 +466,7 @@
                             <button type="submit" class="grup-chat-btn-primary" :disabled="sending">Kirim</button>
                         </div>
                     </form>
+                </div>
                 @endif
             </section>
         </div>
@@ -408,12 +498,16 @@
                             <input type="hidden" name="target_user_id" value="{{ $kontak->id }}">
                             <button type="submit" class="grup-chat-kontak-item">
                                 <span class="grup-chat-item-avatar avatar-pribadi">
-                                    {{ strtoupper(mb_substr($kontak->name, 0, 1)) }}
+                                    @if ($kontak->profile_photo_url)
+                                        <img src="{{ $kontak->profile_photo_url }}" alt="" class="grup-chat-avatar-image">
+                                    @else
+                                        <span>{{ strtoupper($inisialNama($kontak->name)) }}</span>
+                                    @endif
                                 </span>
-                                <span class="grup-chat-item-body">
+                                <span class="grup-chat-contact-copy">
                                     <span class="grup-chat-item-name">{{ $kontak->name }}</span>
                                     @if ($kontakRole)
-                                        <span class="badge-role-inline badge-role-{{ $kontakRole }}">{{ ucfirst($kontakRole) }}</span>
+                                        <span class="badge-role-inline {{ 'badge-role-'.$kontakRole }}">{{ ucfirst($kontakRole) }}</span>
                                     @endif
                                 </span>
                             </button>
@@ -466,9 +560,22 @@
                         <p class="grup-chat-field-hint">Anda otomatis menjadi ketua grup.</p>
                         <div class="grup-chat-member-list">
                             @forelse ($temanSekelas as $teman)
+                                @php $temanRole = $teman->role?->name; @endphp
                                 <label class="grup-chat-member-option">
                                     <input type="checkbox" name="anggota[]" value="{{ $teman->id }}">
-                                    <span>{{ $teman->name }}</span>
+                                    <span class="grup-chat-item-avatar avatar-pribadi">
+                                        @if ($teman->profile_photo_url)
+                                            <img src="{{ $teman->profile_photo_url }}" alt="" class="grup-chat-avatar-image">
+                                        @else
+                                            <span>{{ strtoupper($inisialNama($teman->name)) }}</span>
+                                        @endif
+                                    </span>
+                                    <span class="grup-chat-contact-copy">
+                                        <span class="grup-chat-item-name">{{ $teman->name }}</span>
+                                        @if ($temanRole)
+                                            <span class="badge-role-inline {{ 'badge-role-'.$temanRole }}">{{ ucfirst($temanRole) }}</span>
+                                        @endif
+                                    </span>
                                 </label>
                             @empty
                                 <p class="grup-chat-empty">Tidak ada anggota yang dapat diundang.</p>
@@ -484,6 +591,20 @@
                 </form>
             </div>
         </div>
+    </div>
+
+    <div
+        class="grup-chat-image-preview"
+        x-show="previewImageUrl"
+        x-cloak
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pratinjau gambar"
+        @click.self="tutupPreview"
+        @keydown.escape.window="tutupPreview"
+    >
+        <button type="button" class="grup-chat-image-preview-close" @click="tutupPreview" aria-label="Tutup pratinjau">&times;</button>
+        <img :src="previewImageUrl" alt="Gambar lampiran ukuran penuh" @click.stop>
     </div>
 </div>
 @endsection

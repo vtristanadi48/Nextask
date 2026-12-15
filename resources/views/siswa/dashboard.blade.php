@@ -13,8 +13,29 @@
                 <section class="student-task-panel" id="student-tasks" aria-labelledby="student-task-title">
                     <div class="student-task-content">
                         <span class="student-section-label">Tugas untuk dilanjutkan</span>
-                        <h2 id="student-task-title">Belum ada tugas</h2>
-                        <p>Tugas yang diberikan guru akan muncul di sini.</p>
+                        <h2 id="student-task-title">
+                            {{ $nextTask?->judul ?? ($totalActiveTasks > 0 ? 'Semua tugas selesai!' : 'Belum ada tugas aktif') }}
+                        </h2>
+                        @if ($nextTask)
+                            <p>
+                                {{ $nextTask->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }}
+                                · Tenggat {{ $nextTask->tenggat_waktu->format('d/m/Y H:i') }}
+                                ({{ $nextTask->tenggat_waktu->diffForHumans() }})
+                            </p>
+                            <a
+                                class="student-task-action"
+                                href="{{ route('siswa.pembelajaran', [
+                                    'tab' => $nextTask->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas',
+                                    'tugas_id' => $nextTask->getKey(),
+                                ]) }}#tugas-{{ $nextTask->getKey() }}"
+                            >
+                                Kerjakan / Lihat Tugas
+                            </a>
+                        @elseif ($totalActiveTasks > 0)
+                            <p>Hebat! Semua tugas aktif sudah dikumpulkan. Pertahankan semangat belajarmu.</p>
+                        @else
+                            <p>Tidak ada tugas aktif untuk kelas Anda saat ini.</p>
+                        @endif
                     </div>
 
                     <div class="student-task-illustration" aria-hidden="true">
@@ -53,12 +74,53 @@
                                 </svg>
                             </span>
                             <div>
-                                <p class="student-stat-label">Tugas saat ini</p>
-                                <p class="student-stat-value">0</p>
-                                <p class="student-stat-note">Belum ada tugas yang diberikan.</p>
+                                <p class="student-stat-label">Total tugas aktif</p>
+                                <p class="student-stat-value">{{ $totalActiveTasks }}</p>
+                                <p class="student-stat-note">Tugas dengan tenggat yang belum lewat.</p>
                             </div>
                         </article>
-                        <p class="student-statistics-note">Statistik lainnya akan tersedia setelah ada data tugas.</p>
+                        <article class="student-stat-card">
+                            <span class="student-stat-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="8.5"/>
+                                    <path d="M12 7v5l3 2"/>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="student-stat-label">Belum dikumpulkan</p>
+                                <p class="student-stat-value">{{ $unsubmittedTaskCount }}</p>
+                                <p class="student-stat-note">Tugas aktif yang perlu dikerjakan.</p>
+                            </div>
+                        </article>
+                        <article class="student-stat-card">
+                            <span class="student-stat-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m5 12 4 4L19 6"/>
+                                    <circle cx="12" cy="12" r="9"/>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="student-stat-label">Sudah dikumpulkan</p>
+                                <p class="student-stat-value">{{ $submittedTaskCount }}</p>
+                                <p class="student-stat-note">Dari seluruh tugas aktif.</p>
+                            </div>
+                        </article>
+                        <article class="student-stat-card">
+                            <span class="student-stat-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-9.5A7.5 7.5 0 0 1 10.5 4H13a8 8 0 0 1 8 7.5Z"/>
+                                    <path d="M8 11h.01M12 11h.01M16 11h.01"/>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="student-stat-label">Grup diskusi</p>
+                                <p class="student-stat-value">{{ $discussionGroupCount }}</p>
+                                <p class="student-stat-note">
+                                    {{ $todayScheduleCount }} jadwal pelajaran hari ini.
+                                    <a class="student-stat-link" href="{{ route('siswa.jadwal') }}">Lihat jadwal</a>
+                                </p>
+                            </div>
+                        </article>
                     </div>
                 </section>
 

@@ -9,12 +9,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 class RoleMiddleware
 {
-    public function handle(Request $request, Closure $next, string $role): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
-        $allowedRoles = explode(',', $role);
 
-        if (! $user instanceof User || ! in_array($user->role?->name, $allowedRoles, true)) {
+        if (! $user instanceof User || ! in_array($user->role?->name, $roles, true)) {
             abort(403);
         }
 

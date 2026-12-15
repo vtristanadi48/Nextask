@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'nama_grup',
@@ -47,14 +48,13 @@ class ChatGrup extends Model
         return $this->hasMany(ChatGrupChecklist::class)->orderBy('id');
     }
 
-    public function pesanTerakhir(): HasMany
+    public function pesanTerakhir(): HasOne
     {
-        return $this->hasMany(ChatGrupPesan::class)->latestOfMany();
+        return $this->hasOne(ChatGrupPesan::class)->latestOfMany();
     }
 
     public function isAnggota(User $user): bool
     {
-        return $this->created_by === $user->id
-            || $this->anggota()->where('user_id', $user->id)->exists();
+        return $this->anggota()->where('user_id', $user->id)->exists();
     }
 }

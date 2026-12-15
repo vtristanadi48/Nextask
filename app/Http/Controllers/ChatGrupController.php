@@ -21,9 +21,8 @@ class ChatGrupController extends Controller
         $user = $request->user();
 
         $grups = ChatGrup::query()
-            ->where('created_by', $user->id)
-            ->orWhereHas('anggota', fn ($query) => $query->where('user_id', $user->id))
-            ->with(['anggota.user.role', 'tugas.mataPelajaran', 'kelas', 'pesanTerakhir.pengirim'])
+            ->whereHas('anggota', fn ($query) => $query->where('user_id', $user->id))
+            ->with(['anggota.user.role', 'pembuat', 'tugas.mataPelajaran', 'kelas', 'pesanTerakhir.pengirim'])
             ->withCount([
                 'pesans',
                 'checklists',
@@ -37,6 +36,7 @@ class ChatGrupController extends Controller
         if ($request->filled('grup')) {
             $candidate = ChatGrup::with([
                 'anggota.user.role',
+                'pembuat',
                 'tugas.mataPelajaran',
                 'tugas.kelas',
                 'kelas',
@@ -58,12 +58,20 @@ class ChatGrupController extends Controller
         }
 
         if ($selected !== null) {
+            $selected->anggota()
+                ->where('user_id', $user->getKey())
+                ->update(['last_read_message_id' => $selected->pesans()->max('id') ?? 0]);
+
             $selected->setRelation(
                 'pesans',
-                $selected->pesans()->with('pengirim.role')->limit(100)->orderByDesc('id')->get()->reverse()->values(),
+                $selected->pesans()->with('pengirim.role')->reorder('id', 'desc')->limit(100)->get()->reverse()->values(),
             );
         }
 
+        $initialPesans = $selected?->pesans
+            ?->map(fn (ChatGrupPesan $pesan) => $this->formatPesan($pesan))
+            ->values()
+            ->all() ?? [];
         $temanSekelas = $this->daftarTemanSekelas($user);
         $tugasTersedia = $this->daftarTugasTersedia($user);
         $semuaKontak = $this->daftarSemuaKontak($user);
@@ -71,6 +79,7 @@ class ChatGrupController extends Controller
         return view('chat.index', [
             'grups' => $grups,
             'selected' => $selected,
+            'initialPesans' => $initialPesans,
             'temanSekelas' => $temanSekelas,
             'tugasTersedia' => $tugasTersedia,
             'semuaKontak' => $semuaKontak,
@@ -104,6 +113,7 @@ class ChatGrupController extends Controller
         $existing = ChatGrup::where('tipe', 'pribadi')
             ->whereHas('anggota', fn ($q) => $q->where('user_id', $user->id))
             ->whereHas('anggota', fn ($q) => $q->where('user_id', $targetId))
+            ->has('anggota', '=', 2)
             ->first();
 
         if ($existing !== null) {
@@ -112,7 +122,7 @@ class ChatGrupController extends Controller
 
         $grup = DB::transaction(function () use ($user, $targetUser) {
             $grup = ChatGrup::create([
-                'nama_grup' => $user->name . ' & ' . $targetUser->name,
+                'nama_grup' => $user->name.' & '.$targetUser->name,
                 'deskripsi' => null,
                 'kelas_id' => null,
                 'tugas_id' => null,
@@ -215,7 +225,19 @@ class ChatGrupController extends Controller
 
         return redirect()
             ->route('chat.index', ['grup' => $grup->id])
-            ->with('chat_status', 'Grup "' . $grup->nama_grup . '" berhasil dibuat.');
+            ->with('chat_status', 'Grup "'.$grup->nama_grup.'" berhasil dibuat.');
+    }
+
+    public function hide(Request $request, ChatGrup $grup)
+    {
+        Gate::authorize('akses-chat-grup', $grup);
+
+        $grup->anggota()
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail()
+            ->delete();
+
+        return response()->json(['deleted' => true]);
     }
 
     public function pesans(Request $request, ChatGrup $grup)
@@ -230,6 +252,12 @@ class ChatGrupController extends Controller
             ->orderBy('id')
             ->limit(100)
             ->get();
+
+        if ($pesans->isNotEmpty()) {
+            $grup->anggota()
+                ->where('user_id', $request->user()->getKey())
+                ->update(['last_read_message_id' => $pesans->max('id')]);
+        }
 
         $checklistItems = $grup->checklists()->with('penanggungJawab')->orderBy('id')->get();
 
@@ -366,16 +394,20 @@ class ChatGrupController extends Controller
     {
         $pengirim = $pesan->pengirim;
         $lampiranUrl = $pesan->lampiran ? Storage::disk('public')->url($pesan->lampiran) : null;
+        $lampiranExtension = strtolower(pathinfo($pesan->lampiran ?? '', PATHINFO_EXTENSION));
 
         return [
             'id' => $pesan->id,
             'user_id' => $pesan->user_id,
             'nama' => $pengirim?->name ?? 'Pengguna',
             'role' => $pengirim?->role?->name ?? null,
+            'avatar_url' => $pengirim?->profile_photo_url,
             'is_guru' => $pengirim?->hasRole('guru'),
             'pesan' => $pesan->pesan,
             'lampiran_url' => $lampiranUrl,
             'lampiran' => $pesan->lampiran,
+            'lampiran_name' => $pesan->lampiran ? basename($pesan->lampiran) : null,
+            'lampiran_is_image' => in_array($lampiranExtension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
             'created_at' => optional($pesan->created_at)->format('H:i'),
         ];
     }
@@ -386,7 +418,7 @@ class ChatGrupController extends Controller
             ->where('id', '!=', $user->id)
             ->with('role:id,name')
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'profile_photo_path', 'role_id']);
     }
 
     protected function daftarTemanSekelas(User $user)
@@ -396,7 +428,7 @@ class ChatGrupController extends Controller
                 ->where('id', '!=', $user->id)
                 ->with('role:id,name')
                 ->orderBy('name')
-                ->get(['id', 'name']);
+                ->get(['id', 'name', 'profile_photo_path', 'role_id']);
         }
 
         if ($user->hasRole('siswa')) {
@@ -410,8 +442,9 @@ class ChatGrupController extends Controller
                 ->where('users.id', '!=', $user->id)
                 ->whereHas('role', fn ($query) => $query->where('name', 'siswa'))
                 ->whereHas('siswaProfile', fn ($query) => $query->where('kelas_id', $kelasId))
+                ->with('role:id,name')
                 ->orderBy('users.name')
-                ->get(['users.id', 'users.name']);
+                ->get(['users.id', 'users.name', 'users.profile_photo_path', 'users.role_id']);
         }
 
         if ($user->hasRole('guru')) {
@@ -420,8 +453,9 @@ class ChatGrupController extends Controller
             return User::query()
                 ->whereHas('role', fn ($query) => $query->where('name', 'siswa'))
                 ->whereHas('siswaProfile', fn ($query) => $query->whereIn('kelas_id', $kelasIds))
+                ->with('role:id,name')
                 ->orderBy('users.name')
-                ->get(['users.id', 'users.name']);
+                ->get(['users.id', 'users.name', 'users.profile_photo_path', 'users.role_id']);
         }
 
         return collect();

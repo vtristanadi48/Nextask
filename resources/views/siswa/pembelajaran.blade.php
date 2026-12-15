@@ -153,7 +153,7 @@
                                 ->all() ?? [];
                             $takenMemberIds = array_map('intval', $groupMemberIdsByTask->get($task->getKey(), []));
                         @endphp
-                        <article class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                        <article id="tugas-{{ $task->getKey() }}" class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{{ $task->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }}</span>
@@ -181,7 +181,7 @@
                                 @endif
                             </div>
 
-                            <details class="rounded-xl border border-slate-200 dark:border-slate-700">
+                            <details class="rounded-xl border border-slate-200 dark:border-slate-700" @if ((int) request()->query('tugas_id') === (int) $task->getKey()) open @endif>
                                 <summary class="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:text-blue-200 dark:hover:bg-slate-800">
                                     {{ $canSubmit ? ($isSubmitted ? 'Lihat / Ubah Pengumpulan' : 'Kerjakan / Kumpulkan Tugas') : 'Lihat Detail Tugas' }}
                                 </summary>

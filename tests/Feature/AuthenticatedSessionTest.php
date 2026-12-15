@@ -24,8 +24,8 @@ class AuthenticatedSessionTest extends TestCase
     {
         return [
             'admin' => ['admin', 'admin.dashboard', ['Dashboard', 'Administrasi', 'Akademik', 'Master Data', 'Chat', 'Pusat Bantuan']],
-            'guru' => ['guru', 'guru.dashboard', ['Dashboard', 'Tahun Ajaran', 'Konten Mengajar', 'Chat', 'Pusat Bantuan']],
-            'siswa' => ['siswa', 'siswa.dashboard', ['Dashboard', 'Tahun Ajaran', 'Tugas', 'Chat', 'Pusat Bantuan']],
+            'guru' => ['guru', 'guru.dashboard', ['Dashboard', 'Konten Mengajar', 'Chat', 'Pusat Bantuan']],
+            'siswa' => ['siswa', 'siswa.dashboard', ['Dashboard', 'Jadwal Pelajaran', 'Tugas', 'Chat', 'Pusat Bantuan']],
         ];
     }
 
@@ -58,11 +58,11 @@ class AuthenticatedSessionTest extends TestCase
             ->assertSee('aria-label="Notifikasi sistem"', false)
             ->assertSee('aria-label="Pengaturan"', false);
 
-        $dashboard
-            ->assertSeeInOrder($menuItems)
-            ->assertSee('href="#"', false)
-            ->assertSee('data-feature-notice="Fitur ini sedang dalam tahap pengembangan"', false)
-            ->assertSee('data-feature-toast', false);
+        $dashboard->assertSeeInOrder($menuItems);
+
+        if (in_array($roleName, ['guru', 'siswa'], true)) {
+            $dashboard->assertDontSee('Tahun Ajaran');
+        }
     }
 
     public function test_dashboard_displays_logout_only_in_the_sidebar(): void
@@ -246,14 +246,13 @@ class AuthenticatedSessionTest extends TestCase
         $this->actingAs($student)
             ->get(route('siswa.dashboard'))
             ->assertOk()
-            ->assertSee('Belum ada tugas')
-            ->assertSee('Tugas yang diberikan guru akan muncul di sini.')
-            ->assertSee('Tugas saat ini')
-            ->assertSeeInOrder(['Dashboard', 'Tahun Ajaran', 'Tugas', 'Chat', 'Pusat Bantuan'])
+            ->assertSee('Belum ada tugas aktif')
+            ->assertSee('Tidak ada tugas aktif untuk kelas Anda saat ini.')
+            ->assertSee('Total tugas aktif')
+            ->assertSeeInOrder(['Dashboard', 'Jadwal Pelajaran', 'Tugas', 'Chat', 'Pusat Bantuan'])
             ->assertSee('href="'.route('siswa.dashboard').'"', false)
             ->assertSee('aria-current="page"', false)
-            ->assertSee('data-feature-notice="Fitur ini sedang dalam tahap pengembangan"', false)
-            ->assertSee('href="#"', false)
+            ->assertDontSee('Tahun Ajaran')
             ->assertDontSee('Administrasi')
             ->assertDontSee('Team')
             ->assertDontSee('Lanjutkan Tugas');
@@ -268,8 +267,8 @@ class AuthenticatedSessionTest extends TestCase
         $this->actingAs($student)
             ->get(route('siswa.dashboard'))
             ->assertOk()
-            ->assertSee('Fitur Chat belum tersedia.')
-            ->assertSee('Tidak ada notifikasi baru.')
+            ->assertSee('Belum ada percakapan.')
+            ->assertSee('Tidak ada notifikasi untuk akun Anda.')
             ->assertSeeInOrder(['Pengaturan Profile', 'data-theme-toggle', 'Mode Gelap'], false)
             ->assertSee('href="'.route('account.settings').'"', false)
             ->assertDontSee('Pengaturan Preferensi')
