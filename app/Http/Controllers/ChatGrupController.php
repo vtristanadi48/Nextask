@@ -110,6 +110,10 @@ class ChatGrupController extends Controller
             return back()->withErrors(['target_user_id' => 'Pengguna tidak ditemukan.']);
         }
 
+        if ($user->hasRole('siswa') && $targetUser->hasRole('admin')) {
+            abort(403, 'Siswa tidak dapat memulai obrolan langsung dengan Admin. Gunakan menu Pusat Bantuan.');
+        }
+
         $existing = ChatGrup::where('tipe', 'pribadi')
             ->whereHas('anggota', fn ($q) => $q->where('user_id', $user->id))
             ->whereHas('anggota', fn ($q) => $q->where('user_id', $targetId))
@@ -416,6 +420,10 @@ class ChatGrupController extends Controller
     {
         return User::query()
             ->where('id', '!=', $user->id)
+            ->when(
+                $user->hasRole('siswa'),
+                fn ($query) => $query->whereHas('role', fn ($roleQuery) => $roleQuery->where('name', '!=', 'admin')),
+            )
             ->with('role:id,name')
             ->orderBy('name')
             ->get(['id', 'name', 'profile_photo_path', 'role_id']);

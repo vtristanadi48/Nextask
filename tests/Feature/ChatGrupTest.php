@@ -42,7 +42,7 @@ class ChatGrupTest extends TestCase
         $targetRole = [
             'admin' => 'guru',
             'guru' => 'siswa',
-            'siswa' => 'admin',
+            'siswa' => 'guru',
         ][$roleName];
         $target = User::factory()->withRole($targetRole)->create();
 
@@ -53,6 +53,81 @@ class ChatGrupTest extends TestCase
 
         $response->assertRedirect(route('chat.index', ['grup' => $grup->id]));
         $this->assertSame('pribadi', $grup->tipe);
+    }
+
+    public function test_private_chat_contacts_hide_admins_from_students_but_remain_visible_to_admins_and_teachers(): void
+    {
+        $this->withoutVite();
+        $student = User::factory()->withRole('siswa')->create();
+        $classmate = User::factory()->withRole('siswa')->create();
+        $teacher = User::factory()->withRole('guru')->create();
+        $admin = User::factory()->withRole('admin')->create();
+
+        $studentResponse = $this->actingAs($student)->get(route('chat.index'));
+        $studentContactIds = $studentResponse->viewData('semuaKontak')->modelKeys();
+        $expectedStudentContactIds = [$classmate->id, $teacher->id];
+        sort($studentContactIds);
+        sort($expectedStudentContactIds);
+        $this->assertSame($expectedStudentContactIds, $studentContactIds);
+
+        $teacherResponse = $this->actingAs($teacher)->get(route('chat.index'));
+        $teacherContactIds = $teacherResponse->viewData('semuaKontak')->modelKeys();
+        $expectedTeacherContactIds = [$student->id, $classmate->id, $admin->id];
+        sort($teacherContactIds);
+        sort($expectedTeacherContactIds);
+        $this->assertSame($expectedTeacherContactIds, $teacherContactIds);
+
+        $adminResponse = $this->actingAs($admin)->get(route('chat.index'));
+        $adminContactIds = $adminResponse->viewData('semuaKontak')->modelKeys();
+        $expectedAdminContactIds = [$student->id, $classmate->id, $teacher->id];
+        sort($adminContactIds);
+        sort($expectedAdminContactIds);
+        $this->assertSame($expectedAdminContactIds, $adminContactIds);
+    }
+
+    public function test_students_receive_403_when_starting_private_chats_with_admins(): void
+    {
+        $student = User::factory()->withRole('siswa')->create();
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($student)
+            ->post(route('chat.pribadi.store'), ['target_user_id' => $admin->id])
+            ->assertForbidden()
+            ->assertSeeText('Siswa tidak dapat memulai obrolan langsung dengan Admin. Gunakan menu Pusat Bantuan.');
+
+        $this->assertDatabaseCount('chat_grups', 0);
+
+        $this->actingAs($admin)
+            ->post(route('chat.pribadi.store'), ['target_user_id' => $student->id])
+            ->assertRedirect();
+
+        $this->actingAs($student)
+            ->post(route('chat.pribadi.store'), ['target_user_id' => $admin->id])
+            ->assertForbidden();
+        $this->assertDatabaseCount('chat_grups', 1);
+    }
+
+    public function test_students_can_reply_to_private_chats_started_by_admins(): void
+    {
+        $student = User::factory()->withRole('siswa')->create();
+        $admin = User::factory()->withRole('admin')->create();
+
+        $this->actingAs($admin)
+            ->post(route('chat.pribadi.store'), ['target_user_id' => $student->id])
+            ->assertRedirect();
+
+        $grup = ChatGrup::query()->sole();
+
+        $this->actingAs($student)
+            ->postJson(route('chat.grup.pesan.store', $grup), ['pesan' => 'Balasan siswa'])
+            ->assertCreated()
+            ->assertJsonPath('pesan.pesan', 'Balasan siswa');
+
+        $this->assertDatabaseHas('chat_grup_pesans', [
+            'chat_grup_id' => $grup->id,
+            'user_id' => $student->id,
+            'pesan' => 'Balasan siswa',
+        ]);
     }
 
     public function test_users_can_create_and_reuse_a_private_chat(): void
