@@ -394,6 +394,7 @@ class AdminMasterDataController extends Controller
             'email' => $data['email'],
             'password' => $data['password'],
             'role_id' => $role->getKey(),
+            'must_change_credentials' => true,
         ]);
 
         if ($roleName === 'guru') {

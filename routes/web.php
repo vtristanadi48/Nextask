@@ -10,6 +10,7 @@ use App\Http\Controllers\AdminPusatBantuanController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BantuanTokenPesanController;
 use App\Http\Controllers\ChatGrupController;
+use App\Http\Controllers\CredentialActivationController;
 use App\Http\Controllers\DashboardNotificationController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\GuruDashboardController;
@@ -47,8 +48,10 @@ Route::middleware('guest')->group(function () {
         ->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'force.credentials.change'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/akun/aktivasi-kredensial', [CredentialActivationController::class, 'update'])
+        ->name('account.credentials.update');
     Route::post('/dashboard/notifications/read', [DashboardNotificationController::class, 'markAllRead'])
         ->name('dashboard.notifications.read');
     Route::get('/pengaturan-akun', [AccountSettingsController::class, 'index'])->name('account.settings');

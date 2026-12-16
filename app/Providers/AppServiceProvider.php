@@ -31,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('components.dashboard-sidebar', function (ViewContract $view) {
+            /** @var User|null $user */
             $user = auth()->user();
 
             $view->with('pendingHelpTokenCount', $user?->hasRole('admin')

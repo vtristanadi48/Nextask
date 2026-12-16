@@ -287,6 +287,7 @@ class AdminKelasTest extends TestCase
 
         $teacher = User::query()->where('email', 'guru.pertama@example.test')->firstOrFail();
         $this->assertTrue($teacher->hasRole('guru'));
+        $this->assertTrue($teacher->must_change_credentials);
         $this->assertDatabaseHas('guru_profiles', [
             'user_id' => $teacher->getKey(),
             'nip' => '198501012010011001',
@@ -551,6 +552,7 @@ class AdminKelasTest extends TestCase
 
         $student = User::query()->where('email', 'siswa.pertama@example.test')->firstOrFail();
         $this->assertTrue($student->hasRole('siswa'));
+        $this->assertTrue($student->must_change_credentials);
         $this->assertDatabaseHas('siswa_profiles', [
             'user_id' => $student->getKey(),
             'nisn' => '0012345678',

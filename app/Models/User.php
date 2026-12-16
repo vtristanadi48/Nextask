@@ -13,9 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'email', 'password', 'role_id', 'profile_photo_path', 'last_read_notif_at'])]
+#[Fillable(['name', 'email', 'password', 'role_id', 'profile_photo_path', 'last_read_notif_at', 'must_change_credentials'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -33,14 +32,21 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'last_read_notif_at' => 'datetime',
+            'must_change_credentials' => 'boolean',
         ];
     }
 
     protected function profilePhotoUrl(): Attribute
     {
-        return Attribute::get(fn (): ?string => $this->profile_photo_path
-            ? Storage::disk('public')->url($this->profile_photo_path)
-            : null);
+        return Attribute::get(function (): ?string {
+            $profilePhotoPath = $this->getAttribute('profile_photo_path');
+
+            if (! \is_string($profilePhotoPath) || $profilePhotoPath === '') {
+                return null;
+            }
+
+            return asset('storage/'.$profilePhotoPath);
+        });
     }
 
     public function role(): BelongsTo
