@@ -56,7 +56,12 @@ class AdminKelasTest extends TestCase
             ->get(route('admin.master-data', ['tab' => 'siswa']))
             ->assertOk();
 
-        $this->assertSame(1, substr_count($response->getContent(), 'Data berhasil ditambahkan.'));
+        $content = $response->getContent();
+        $statusPosition = strpos($content, 'Data berhasil ditambahkan.');
+        $this->assertSame(1, substr_count($content, 'Data berhasil ditambahkan.'));
+        $this->assertNotFalse($statusPosition);
+        $this->assertLessThan($statusPosition, strpos($content, 'Pusat Master Data'));
+        $this->assertLessThan(strpos($content, 'aria-label="Kategori master data"'), $statusPosition);
     }
 
     public function test_master_data_sorts_records_using_the_selected_whitelisted_column(): void

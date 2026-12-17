@@ -476,6 +476,47 @@ class GuruKontenMengajarTest extends TestCase
 
     }
 
+    public function test_teacher_can_update_task_instruction_and_other_task_fields(): void
+    {
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas Sebelum Diedit',
+            'instruksi' => 'Instruksi lama.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+        $updatedInstruction = "**Instruksi diperbarui**\n\n- Langkah pertama\n- Langkah kedua";
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('data-instruksi="Instruksi lama."', false);
+
+        $this->actingAs($teacher)
+            ->put(route('guru.konten-mengajar.tugas.update', $task), [
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'judul' => 'Tugas Setelah Diedit',
+                'instruksi' => $updatedInstruction,
+                'tenggat_waktu' => now()->addDays(2)->format('Y-m-d H:i:s'),
+                'jumlah_anggota_kelompok' => '',
+            ])
+            ->assertRedirect(route('guru.konten-mengajar', [
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'tab' => 'tugas',
+            ]));
+
+        $this->assertDatabaseHas('tugas_pelajarans', [
+            'id' => $task->getKey(),
+            'judul' => 'Tugas Setelah Diedit',
+            'instruksi' => $updatedInstruction,
+        ]);
+    }
+
     public function test_teacher_content_text_is_safely_rendered(): void
     {
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();

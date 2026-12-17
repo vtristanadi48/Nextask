@@ -47,10 +47,6 @@
             @endif
         </header>
 
-        @if (session('status'))
-            <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" role="status">{{ session('status') }}</p>
-        @endif
-
         @if ($errors->any())
             <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" role="alert">
                 <p class="font-semibold">Periksa kembali data yang dikirim.</p>
@@ -112,7 +108,7 @@
                                 <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Guru: {{ $material->guruProfile?->user?->name ?? 'Tidak diketahui' }}</p>
                             </div>
                             @if ($material->deskripsi)
-                                <div class="prose prose-sm max-w-none text-slate-600 dark:prose-invert dark:text-slate-300">
+                                <div class="max-w-none text-sm leading-relaxed text-slate-600 dark:text-slate-300 [&_a]:text-blue-700 [&_a]:underline [&_h1]:my-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-base [&_h2]:font-bold [&_h3]:my-3 [&_h3]:text-base [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:font-bold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 dark:[&_a]:text-blue-300">
                                     {!! \Illuminate\Support\Str::markdown($material->deskripsi, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => '<br>']]) !!}
                                 </div>
                             @endif
@@ -186,7 +182,7 @@
                                     {{ $canSubmit ? ($isSubmitted ? 'Lihat / Ubah Pengumpulan' : 'Kerjakan / Kumpulkan Tugas') : 'Lihat Detail Tugas' }}
                                 </summary>
                                 <div class="flex flex-col gap-4 border-t border-slate-100 p-4 dark:border-slate-700">
-                                    <div class="prose prose-sm max-w-none text-slate-700 dark:prose-invert dark:text-slate-300">
+                                    <div class="max-w-none text-sm leading-relaxed text-slate-700 dark:text-slate-300 [&_a]:text-blue-700 [&_a]:underline [&_h1]:my-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-base [&_h2]:font-bold [&_h3]:my-3 [&_h3]:text-base [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:font-bold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 dark:[&_a]:text-blue-300">
                                         {!! \Illuminate\Support\Str::markdown($task->instruksi, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => '<br>']]) !!}
                                     </div>
                                     @if ($task->file_lampiran)

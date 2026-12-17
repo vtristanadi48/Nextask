@@ -100,6 +100,62 @@ class SiswaPembelajaranTest extends TestCase
             ->assertSee('Matematika');
     }
 
+    public function test_student_sees_formatted_material_markdown_and_list_items(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $student = $this->createStudent($kelas, '1234567890', 'Siswa');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        MateriAjar::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'judul' => 'Panduan Version Control',
+            'deskripsi' => "**Panduan praktis version control**\n\nTujuan pembelajaran:\n\n- Membuat branch\n- Melakukan code review",
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('siswa.pembelajaran', ['tab' => 'materi']))
+            ->assertOk()
+            ->assertSee('<strong>Panduan praktis version control</strong>', false)
+            ->assertSee('<ul>', false)
+            ->assertSee('<li>Membuat branch</li>', false)
+            ->assertSee('<li>Melakukan code review</li>', false);
+    }
+
+    public function test_student_sees_formatted_task_instructions_and_list_items(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $student = $this->createStudent($kelas, '1234567890', 'Siswa');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas Version Control',
+            'instruksi' => "**Petunjuk pengerjaan**\n\n- Buat branch\n- Ajukan pull request",
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('siswa.pembelajaran', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('<strong>Petunjuk pengerjaan</strong>', false)
+            ->assertSee('<ul>', false)
+            ->assertSee('<li>Buat branch</li>', false)
+            ->assertSee('<li>Ajukan pull request</li>', false);
+    }
+
     public function test_student_can_open_exam_tab_when_a_published_exam_exists(): void
     {
         $kelas = $this->createClass('X RPL 1');

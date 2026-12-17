@@ -53,12 +53,6 @@
             </div>
         </header>
 
-        @if (session('status'))
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800" role="status">
-                {{ session('status') }}
-            </div>
-        @endif
-
         @if ($errors->any())
             <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
                 <p class="font-semibold">Periksa kembali data yang dimasukkan.</p>
@@ -325,6 +319,7 @@
                                         data-kelas="{{ $task->kelas_id }}"
                                         data-mapel="{{ $task->mata_pelajaran_id }}"
                                         data-judul="{{ $task->judul }}"
+                                        data-instruksi="{{ $task->instruksi }}"
                                         data-rich-text-html="{{ $taskInstructionHtml }}"
                                         data-tenggat="{{ $task->tenggat_waktu->format('Y-m-d\TH:i') }}"
                                         data-anggota="{{ $task->jumlah_anggota_kelompok }}"
@@ -651,6 +646,7 @@
                     };
 
                     richTextEditor.innerHTML = richTextEditor.dataset.initialHtml || '';
+                    syncRichTextInput();
                     richTextToolbar.addEventListener('mousedown', (event) => {
                         if (event.target instanceof Element && event.target.closest('button')) {
                             event.preventDefault();
@@ -678,6 +674,7 @@
                         richTextEditor.dispatchEvent(new Event('input', { bubbles: true }));
                     });
                     richTextEditor.addEventListener('input', () => {
+                        syncRichTextInput();
                         richTextEditor.removeAttribute('aria-invalid');
                         richTextError?.classList.add('hidden');
                     });
@@ -740,15 +737,15 @@
                             subjectField.value = button.dataset.mapel;
                             if (richTextEditor && richTextInput) {
                                 richTextEditor.innerHTML = button.dataset.richTextHtml || '';
-                                richTextInput.value = '';
+                                richTextInput.value = button.dataset.instruksi || '';
                                 richTextError?.classList.add('hidden');
                                 richTextEditor.removeAttribute('aria-invalid');
                             }
                             Object.entries({
                                 judul: button.dataset.judul,
                                 deskripsi: button.dataset.deskripsi,
-                                tautan_video: button.dataset.tautan,
                                 instruksi: button.dataset.instruksi,
+                                tautan_video: button.dataset.tautan,
                                 tenggat_waktu: button.dataset.tenggat,
                                 jumlah_anggota_kelompok: button.dataset.anggota,
                                 waktu_mulai: button.dataset.mulai,

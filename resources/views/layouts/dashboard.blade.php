@@ -25,7 +25,7 @@
                 <button class="dashboard-sidebar-backdrop" type="button" data-sidebar-close aria-label="Tutup menu"></button>
 
                 <main class="dashboard-content" id="dashboard-main" tabindex="-1">
-                    @if (session('status'))
+                    @if (session('status') && ! request()->routeIs('admin.master-data'))
                         <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" role="status">
                             {{ session('status') }}
                         </div>
