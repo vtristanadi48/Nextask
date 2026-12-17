@@ -73,6 +73,7 @@ class GuruKontenMengajarTest extends TestCase
 
     public function test_group_task_detail_page_shows_its_submission_list(): void
     {
+        Storage::fake('public');
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
         $task = TugasPelajaran::query()->create([
             'guru_profile_id' => $profile->getKey(),
@@ -90,10 +91,14 @@ class GuruKontenMengajarTest extends TestCase
             'nisn' => '1234567890',
             'kelas_id' => $kelas->getKey(),
         ]);
+        Storage::disk('public')->put('jawaban-tugas/proyek.pdf', '%PDF-1.4');
         PengumpulanTugas::query()->create([
             'tugas_pelajaran_id' => $task->getKey(),
             'siswa_profile_id' => $studentProfile->getKey(),
             'nama_kelompok' => 'Kelompok Rajin',
+            'file_jawaban' => 'jawaban-tugas/proyek.pdf',
+            'catatan_siswa' => 'Kami sudah mengerjakan proyek.',
+            'waktu_kumpul' => now(),
             'status' => 'dikumpulkan',
         ]);
 
@@ -132,7 +137,15 @@ class GuruKontenMengajarTest extends TestCase
             ->assertSee('Pengumpulan Siswa')
             ->assertSee('Kelompok Rajin')
             ->assertSee($student->name)
+            ->assertSee('Lihat Tugas')
+            ->assertSee('Tinjau Jawaban Siswa')
+            ->assertSee('Kami sudah mengerjakan proyek.')
+            ->assertSee('Pratinjau PDF jawaban siswa')
+            ->assertSee('Unduh Jawaban')
+            ->assertSee('Minta Revisi')
+            ->assertSee('Catatan Revisi')
             ->assertSee('Beri Nilai')
+            ->assertSee('Simpan Nilai')
             ->assertSee('← Kembali ke Tugas Kelompok');
     }
 
@@ -393,6 +406,8 @@ class GuruKontenMengajarTest extends TestCase
             ->assertOk()
             ->assertSee('Pengumpulan Siswa')
             ->assertSee($student->name)
+            ->assertSee('>Lihat Tugas</button>', false)
+            ->assertSee('Simpan Nilai')
             ->assertSee('Ubah Nilai');
 
         $this->assertDatabaseHas('pengumpulan_tugas', [
@@ -400,6 +415,16 @@ class GuruKontenMengajarTest extends TestCase
             'nilai' => 87,
             'feedback_guru' => 'Argumen sudah jelas.',
             'status' => 'dinilai',
+        ]);
+
+        $this->patch(route('guru.konten-mengajar.pengumpulan.revision', $submission), [
+            'feedback_guru' => 'Tidak perlu revisi setelah dinilai.',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseHas('pengumpulan_tugas', [
+            'id' => $submission->getKey(),
+            'status' => 'dinilai',
+            'feedback_guru' => 'Argumen sudah jelas.',
         ]);
 
         $otherTeacher = User::factory()->withRole('guru')->create(['name' => 'Guru Lain']);
@@ -432,6 +457,16 @@ class GuruKontenMengajarTest extends TestCase
             'status' => 'dikumpulkan',
         ]);
 
+        $this->patch(route('guru.konten-mengajar.pengumpulan.revision', $otherSubmission), [
+            'feedback_guru' => 'Perbaiki kembali jawaban.',
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('pengumpulan_tugas', [
+            'id' => $otherSubmission->getKey(),
+            'feedback_guru' => null,
+            'status' => 'dikumpulkan',
+        ]);
+
         $unsubmitted = PengumpulanTugas::query()->create([
             'tugas_pelajaran_id' => $task->getKey(),
             'siswa_profile_id' => $studentProfile->getKey(),
@@ -447,6 +482,103 @@ class GuruKontenMengajarTest extends TestCase
             'nilai' => null,
             'status' => 'belum_mengumpulkan',
         ]);
+    }
+
+    public function test_teacher_can_request_revision_with_a_required_note(): void
+    {
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        $student = User::factory()->withRole('siswa')->create();
+        $studentProfile = SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '1234567890',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas Perlu Revisi',
+            'instruksi' => 'Periksa kembali solusi Anda.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+        $submission = PengumpulanTugas::query()->create([
+            'tugas_pelajaran_id' => $task->getKey(),
+            'siswa_profile_id' => $studentProfile->getKey(),
+            'catatan_siswa' => 'Jawaban yang dikumpulkan.',
+            'waktu_kumpul' => now(),
+            'status' => 'menunggu',
+        ]);
+
+        $this->actingAs($teacher)
+            ->from(route('guru.konten-mengajar.tugas.show', $task))
+            ->patch(route('guru.konten-mengajar.pengumpulan.revision', $submission), [
+                'feedback_guru' => '',
+            ])
+            ->assertSessionHasErrors('feedback_guru');
+
+        $this->actingAs($teacher)
+            ->patch(route('guru.konten-mengajar.pengumpulan.revision', $submission), [
+                'feedback_guru' => 'Tambahkan sumber dan lengkapi kesimpulan.',
+            ])
+            ->assertRedirect(route('guru.konten-mengajar.tugas.show', $task));
+
+        $this->assertDatabaseHas('pengumpulan_tugas', [
+            'id' => $submission->getKey(),
+            'status' => 'revisi',
+            'feedback_guru' => 'Tambahkan sumber dan lengkapi kesimpulan.',
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('siswa.pembelajaran', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('Perlu Revisi')
+            ->assertSee('Tambahkan sumber dan lengkapi kesimpulan.')
+            ->assertSee('Lihat Jawaban')
+            ->assertSee('Edit Jawaban')
+            ->assertSee('Apakah Anda yakin ingin mengubah jawaban tugas ini?')
+            ->assertSee('data-edit-step="form" hidden', false);
+    }
+
+    public function test_task_review_renders_after_revision_validation_receives_an_array_note(): void
+    {
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        $student = User::factory()->withRole('siswa')->create();
+        $studentProfile = SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '1234567890',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas revisi validasi',
+            'instruksi' => 'Periksa kembali solusi Anda.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+        $submission = PengumpulanTugas::query()->create([
+            'tugas_pelajaran_id' => $task->getKey(),
+            'siswa_profile_id' => $studentProfile->getKey(),
+            'catatan_siswa' => 'Jawaban yang dikumpulkan.',
+            'waktu_kumpul' => now(),
+            'status' => 'menunggu',
+        ]);
+        $reviewUrl = route('guru.konten-mengajar.tugas.show', $task);
+
+        $this->actingAs($teacher)
+            ->from($reviewUrl)
+            ->patch(route('guru.konten-mengajar.pengumpulan.revision', $submission), [
+                'pengumpulan_tugas_id' => $submission->getKey(),
+                'review_action' => 'revisi',
+                'feedback_guru' => ['invalid'],
+            ])
+            ->assertSessionHasErrors('feedback_guru');
+
+        $this->get($reviewUrl)
+            ->assertOk()
+            ->assertSee('data-open-for-errors', false);
     }
 
     public function test_teacher_can_create_group_tasks_for_an_assigned_subject(): void

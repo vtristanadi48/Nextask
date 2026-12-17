@@ -100,7 +100,7 @@ class GuruKontenMengajarController extends Controller
                     ->with(['kelas', 'mataPelajaran'])
                     ->withCount([
                         'pengumpulanTugas as jumlah_sudah_mengumpulkan' => fn (Builder $query): Builder => $query
-                            ->whereIn('status', ['dikumpulkan', 'dinilai']),
+                            ->whereIn('status', ['dikumpulkan', 'menunggu', 'revisi', 'dinilai']),
                     ])
                     ->when(isset($baseFilters['kelas_id']), fn (Builder $query): Builder => $query->where('kelas_id', $baseFilters['kelas_id']))
                     ->when(isset($baseFilters['mata_pelajaran_id']), fn (Builder $query): Builder => $query->where('mata_pelajaran_id', $baseFilters['mata_pelajaran_id']))
@@ -832,6 +832,37 @@ class GuruKontenMengajarController extends Controller
                 'tugasPelajaran' => $task,
             ])
             ->with('status', 'Nilai dan umpan balik berhasil disimpan.');
+    }
+
+    public function requestRevision(Request $request, PengumpulanTugas $pengumpulanTugas): RedirectResponse
+    {
+        $guruProfile = $this->guruProfile($request);
+        abort_unless(
+            $pengumpulanTugas->tugasPelajaran()
+                ->where('guru_profile_id', $guruProfile->getKey())
+                ->exists(),
+            404,
+        );
+        abort_if(
+            in_array($pengumpulanTugas->status, ['belum_mengumpulkan', 'dinilai'], true),
+            422,
+            'Revisi hanya dapat diminta untuk pengumpulan yang belum dinilai.',
+        );
+
+        $data = $request->validate([
+            'feedback_guru' => ['required', 'string', 'max:10000'],
+        ]);
+        $pengumpulanTugas->update([
+            'nilai' => null,
+            'feedback_guru' => $data['feedback_guru'],
+            'status' => 'revisi',
+        ]);
+
+        return redirect()
+            ->route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $pengumpulanTugas->tugasPelajaran,
+            ])
+            ->with('status', 'Permintaan revisi berhasil dikirim kepada siswa.');
     }
 
     private function validateAndNormalizeEvaluation(Request $request, GuruProfile $guruProfile): array

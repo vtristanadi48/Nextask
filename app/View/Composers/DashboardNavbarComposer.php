@@ -248,6 +248,38 @@ class DashboardNavbarComposer
                     $lastReadAt,
                 ));
             }
+
+            $revisionSubmissions = PengumpulanTugas::query()
+                ->where('status', 'revisi')
+                ->where(function (Builder $query) use ($studentProfile): void {
+                    $query->where('siswa_profile_id', $studentProfile->getKey())
+                        ->orWhereHas('anggota', fn (Builder $memberQuery): Builder => $memberQuery
+                            ->where('siswa_profile_id', $studentProfile->getKey()));
+                });
+            $unreadCount += (clone $revisionSubmissions)
+                ->when($lastReadAt !== null, fn (Builder $query): Builder => $query->where('updated_at', '>', $lastReadAt))
+                ->count();
+
+            $items = $items->merge((clone $revisionSubmissions)
+                ->with(['tugasPelajaran.mataPelajaran'])
+                ->latest('updated_at')
+                ->limit(5)
+                ->get()
+                ->map(function (PengumpulanTugas $submission) use ($lastReadAt): array {
+                    $task = $submission->tugasPelajaran;
+                    $tab = $task?->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas';
+
+                    return $this->notification(
+                        'Revisi tugas diminta',
+                        'Revisi '.($task?->judul ?? 'tugas').': '.Str::limit($submission->feedback_guru ?? '', 90),
+                        $task === null
+                            ? route('siswa.pembelajaran', ['tab' => $tab])
+                            : route('siswa.pembelajaran', ['tab' => $tab, 'tugas_id' => $task->getKey()])
+                                .'#tugas-'.$task->getKey(),
+                        $submission->updated_at,
+                        $lastReadAt,
+                    );
+                }));
         }
 
         $adminReplies = BantuanTokenPesan::query()

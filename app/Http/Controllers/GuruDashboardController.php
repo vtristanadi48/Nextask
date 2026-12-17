@@ -40,7 +40,7 @@ class GuruDashboardController extends Controller
                 ->count();
 
             $pendingGradingQuery = PengumpulanTugas::query()
-                ->where('status', 'dikumpulkan')
+                ->whereIn('status', ['dikumpulkan', 'menunggu'])
                 ->whereNull('nilai')
                 ->whereHas('tugasPelajaran', fn (Builder $query): Builder => $query
                     ->where('guru_profile_id', $guruProfile->getKey()));

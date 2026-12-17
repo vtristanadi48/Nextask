@@ -272,12 +272,6 @@ class SiswaPembelajaranController extends Controller
                     ->firstOrFail();
 
                 abort_unless((int) $lockedTask->kelas_id === (int) $studentProfile->kelas_id, 404);
-                if (now()->greaterThan($lockedTask->tenggat_waktu)) {
-                    throw ValidationException::withMessages([
-                        'tugas' => 'Tenggat waktu tugas sudah berakhir. Pengumpulan atau perubahan jawaban tidak dapat dilakukan.',
-                    ]);
-                }
-
                 if ($lockedTask->jenis === 'individu') {
                     $submission = PengumpulanTugas::query()
                         ->where('tugas_pelajaran_id', $lockedTask->getKey())
@@ -288,6 +282,14 @@ class SiswaPembelajaranController extends Controller
                     if ($submission?->status === 'dinilai') {
                         throw ValidationException::withMessages([
                             'tugas' => 'Tugas ini sudah dinilai dan tidak dapat diubah.',
+                        ]);
+                    }
+                    if (
+                        ! in_array($submission?->status, ['dikumpulkan', 'menunggu', 'revisi'], true)
+                        && now()->greaterThan($lockedTask->tenggat_waktu)
+                    ) {
+                        throw ValidationException::withMessages([
+                            'tugas' => 'Tenggat waktu tugas sudah berakhir. Pengumpulan baru tidak dapat dilakukan.',
                         ]);
                     }
 
@@ -301,7 +303,9 @@ class SiswaPembelajaranController extends Controller
                         'file_jawaban' => $newFilePath ?? $submission->file_jawaban,
                         'catatan_siswa' => $data['catatan_siswa'] ?? null,
                         'waktu_kumpul' => now(),
-                        'status' => 'dikumpulkan',
+                        'nilai' => null,
+                        'feedback_guru' => null,
+                        'status' => 'menunggu',
                     ])->save();
 
                     return;
@@ -340,6 +344,14 @@ class SiswaPembelajaranController extends Controller
                         'tugas' => 'Pengumpulan kelompok ini sudah dinilai dan tidak dapat diubah.',
                     ]);
                 }
+                if (
+                    ! in_array($submission?->status, ['dikumpulkan', 'menunggu', 'revisi'], true)
+                    && now()->greaterThan($lockedTask->tenggat_waktu)
+                ) {
+                    throw ValidationException::withMessages([
+                        'tugas' => 'Tenggat waktu tugas sudah berakhir. Pengumpulan baru tidak dapat dilakukan.',
+                    ]);
+                }
 
                 $memberConflict = PengumpulanTugasAnggota::query()
                     ->where('tugas_pelajaran_id', $lockedTask->getKey())
@@ -366,7 +378,9 @@ class SiswaPembelajaranController extends Controller
                     'file_jawaban' => $newFilePath ?? $submission->file_jawaban,
                     'catatan_siswa' => $data['catatan_siswa'] ?? null,
                     'waktu_kumpul' => now(),
-                    'status' => 'dikumpulkan',
+                    'nilai' => null,
+                    'feedback_guru' => null,
+                    'status' => 'menunggu',
                 ])->save();
 
                 $submission->anggota()->delete();
@@ -394,7 +408,7 @@ class SiswaPembelajaranController extends Controller
                 'tab' => $tugasPelajaran->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas',
                 'mata_pelajaran_id' => $tugasPelajaran->mata_pelajaran_id,
             ])
-            ->with('status', 'Jawaban tugas berhasil dikumpulkan.');
+            ->with('status', 'Jawaban tugas berhasil disimpan dan menunggu penilaian guru.');
     }
 
     private function studentProfile(Request $request): SiswaProfile

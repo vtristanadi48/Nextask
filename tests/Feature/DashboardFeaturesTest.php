@@ -152,7 +152,8 @@ class DashboardFeaturesTest extends TestCase
             'tugas_pelajaran_id' => $task->getKey(),
             'siswa_profile_id' => $studentProfile->getKey(),
             'waktu_kumpul' => now()->subMinutes(8),
-            'status' => 'dikumpulkan',
+            'feedback_guru' => 'Perbaiki kesimpulan.',
+            'status' => 'revisi',
         ]);
 
         $token = BantuanToken::query()->create([
@@ -190,6 +191,8 @@ class DashboardFeaturesTest extends TestCase
             ->get(route('siswa.dashboard'))
             ->assertOk()
             ->assertSee('Tugas baru: Tugas notifikasi siswa')
+            ->assertSee('Revisi tugas diminta')
+            ->assertSee('Perbaiki kesimpulan.')
             ->assertSee('Balasan Admin di Pusat Bantuan')
             ->assertDontSee('Tiket bantuan baru')
             ->assertSee(route('siswa.pusat-bantuan', ['token' => $token->getKey()]), false);

@@ -229,7 +229,7 @@ class SiswaPembelajaranTest extends TestCase
             ]));
 
         $submission = PengumpulanTugas::query()->sole();
-        $this->assertSame('dikumpulkan', $submission->status);
+        $this->assertSame('menunggu', $submission->status);
         $this->assertSame('Tim Biru', $submission->nama_kelompok);
         $this->assertDatabaseHas('pengumpulan_tugas_anggota', [
             'pengumpulan_tugas_id' => $submission->getKey(),
@@ -239,6 +239,42 @@ class SiswaPembelajaranTest extends TestCase
             'pengumpulan_tugas_id' => $submission->getKey(),
             'siswa_profile_id' => $member->getKey(),
         ]);
+    }
+
+    public function test_group_task_form_renders_after_validation_receives_array_values_for_text_inputs(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $student = $this->createStudent($kelas, '1234567890', 'Koordinator');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'kelompok',
+            'judul' => 'Tugas kelompok validasi',
+            'instruksi' => 'Kerjakan bersama.',
+            'tenggat_waktu' => now()->addDay(),
+            'jumlah_anggota_kelompok' => 2,
+        ]);
+
+        $this->actingAs($student->user)
+            ->from(route('siswa.pembelajaran', ['tab' => 'tugas-kelompok']))
+            ->post(route('siswa.pembelajaran.tugas.submit', $task), [
+                'tugas_id' => $task->getKey(),
+                'nama_kelompok' => ['invalid'],
+                'anggota_ids' => [['invalid']],
+                'catatan_siswa' => ['invalid'],
+            ])
+            ->assertSessionHasErrors(['nama_kelompok', 'anggota_ids.0', 'catatan_siswa']);
+
+        $this->get(route('siswa.pembelajaran', ['tab' => 'tugas-kelompok']))
+            ->assertOk()
+            ->assertSee('Tugas kelompok validasi');
     }
 
     public function test_student_cannot_join_a_second_group_for_the_same_task(): void
@@ -304,7 +340,98 @@ class SiswaPembelajaranTest extends TestCase
 
         $submission = PengumpulanTugas::query()->sole();
         Storage::disk('public')->assertExists($submission->file_jawaban);
-        $this->assertSame('dikumpulkan', $submission->status);
+        $this->assertSame('menunggu', $submission->status);
+    }
+
+    public function test_student_can_resubmit_a_revision_after_the_deadline(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $student = $this->createStudent($kelas, '1234567890', 'Siswa');
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas revisi',
+            'instruksi' => 'Perbaiki jawaban.',
+            'tenggat_waktu' => now()->subHour(),
+        ]);
+        $submission = PengumpulanTugas::query()->create([
+            'tugas_pelajaran_id' => $task->getKey(),
+            'siswa_profile_id' => $student->getKey(),
+            'catatan_siswa' => 'Jawaban lama.',
+            'waktu_kumpul' => now()->subHours(2),
+            'nilai' => null,
+            'feedback_guru' => 'Lengkapi alasan.',
+            'status' => 'revisi',
+        ]);
+
+        $this->actingAs($student->user)
+            ->post(route('siswa.pembelajaran.tugas.submit', $task), [
+                'catatan_siswa' => 'Jawaban sudah diperbaiki.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('pengumpulan_tugas', [
+            'id' => $submission->getKey(),
+            'catatan_siswa' => 'Jawaban sudah diperbaiki.',
+            'feedback_guru' => null,
+            'nilai' => null,
+            'status' => 'menunggu',
+        ]);
+    }
+
+    public function test_group_members_can_see_shared_revision_status_and_notification(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $leader = $this->createStudent($kelas, '1234567890', 'Koordinator');
+        $member = $this->createStudent($kelas, '1234567891', 'Anggota');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'kelompok',
+            'judul' => 'Proyek Kelompok Revisi',
+            'instruksi' => 'Selesaikan proyek.',
+            'tenggat_waktu' => now()->addDay(),
+            'jumlah_anggota_kelompok' => 3,
+        ]);
+        $submission = PengumpulanTugas::query()->create([
+            'tugas_pelajaran_id' => $task->getKey(),
+            'siswa_profile_id' => $leader->getKey(),
+            'nama_kelompok' => 'Tim Revisi',
+            'catatan_siswa' => 'Jawaban kelompok.',
+            'waktu_kumpul' => now(),
+            'feedback_guru' => 'Perjelas pembagian tugas.',
+            'status' => 'revisi',
+        ]);
+        foreach ([$leader, $member] as $participant) {
+            PengumpulanTugasAnggota::query()->create([
+                'pengumpulan_tugas_id' => $submission->getKey(),
+                'tugas_pelajaran_id' => $task->getKey(),
+                'siswa_profile_id' => $participant->getKey(),
+            ]);
+        }
+
+        $this->actingAs($member->user)
+            ->get(route('siswa.pembelajaran', ['tab' => 'tugas-kelompok']))
+            ->assertOk()
+            ->assertSee('Perlu Revisi')
+            ->assertSee('Perjelas pembagian tugas.')
+            ->assertSee('Tim Revisi')
+            ->assertDontSee('Edit Jawaban');
+
+        $this->get(route('siswa.dashboard'))
+            ->assertOk()
+            ->assertSee('Revisi tugas diminta')
+            ->assertSee('Perjelas pembagian tugas.');
     }
 
     public function test_student_sees_task_score_and_teacher_feedback_after_grading(): void
@@ -341,7 +468,8 @@ class SiswaPembelajaranTest extends TestCase
             ->assertOk()
             ->assertSee('Sudah Dinilai')
             ->assertSee('Nilai: 92/100')
-            ->assertSee('Pekerjaan sangat baik.');
+            ->assertSee('Pekerjaan sangat baik.')
+            ->assertDontSee('Edit Jawaban');
     }
 
     private function createClass(string $name): Kelas

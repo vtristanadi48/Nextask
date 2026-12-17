@@ -198,6 +198,9 @@ Route::middleware(['auth', 'force.credentials.change'])->group(function () {
                     Route::patch('/pengumpulan/{pengumpulanTugas}/nilai', 'gradeSubmission')
                         ->whereNumber('pengumpulanTugas')
                         ->name('pengumpulan.grade');
+                    Route::patch('/pengumpulan/{pengumpulanTugas}/revisi', 'requestRevision')
+                        ->whereNumber('pengumpulanTugas')
+                        ->name('pengumpulan.revision');
                 });
         });
 

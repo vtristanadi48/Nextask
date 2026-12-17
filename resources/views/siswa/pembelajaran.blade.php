@@ -136,11 +136,13 @@
                     @forelse ($visibleTasks as $task)
                         @php
                             $submission = $taskSubmissions->get($task->getKey());
-                            $isSubmitted = in_array($submission?->status, ['dikumpulkan', 'dinilai'], true);
+                            $isSubmitted = in_array($submission?->status, ['dikumpulkan', 'menunggu', 'revisi', 'dinilai'], true);
                             $isGraded = $submission?->status === 'dinilai';
+                            $isRevision = $submission?->status === 'revisi';
                             $isLate = ! $isSubmitted && now()->greaterThan($task->tenggat_waktu);
                             $isLeader = (int) $submission?->siswa_profile_id === (int) $studentProfile->getKey();
                             $canSubmit = ! $isLate && ! $isGraded && ($submission === null || $isLeader);
+                            $canEditSubmission = $isSubmitted && ! $isGraded && ($task->jenis !== 'kelompok' || $isLeader);
                             $selectedMembers = $submission?->anggota
                                 ->pluck('siswa_profile_id')
                                 ->map(fn ($id): int => (int) $id)
@@ -148,6 +150,23 @@
                                 ->values()
                                 ->all() ?? [];
                             $takenMemberIds = array_map('intval', $groupMemberIdsByTask->get($task->getKey(), []));
+                            $oldTaskId = old('tugas_id');
+                            $isOldSubmission = is_scalar($oldTaskId) && (int) $oldTaskId === (int) $task->getKey();
+                            $oldMemberIds = old('anggota_ids');
+                            $oldSelectedMembers = is_array($oldMemberIds)
+                                ? array_map('intval', array_filter($oldMemberIds, 'is_scalar'))
+                                : [];
+                            $editSelectedMembers = $isOldSubmission && is_array($oldMemberIds)
+                                ? $oldSelectedMembers
+                                : $selectedMembers;
+                            $oldGroupName = old('nama_kelompok');
+                            $oldStudentNote = old('catatan_siswa');
+                            $editGroupName = $isOldSubmission && is_scalar($oldGroupName)
+                                ? (string) $oldGroupName
+                                : ($submission?->nama_kelompok ?? '');
+                            $editStudentNote = $isOldSubmission && is_scalar($oldStudentNote)
+                                ? (string) $oldStudentNote
+                                : ($submission?->catatan_siswa ?? '');
                         @endphp
                         <article id="tugas-{{ $task->getKey() }}" class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -158,8 +177,10 @@
                                 </div>
                                 @if ($isGraded)
                                     <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Sudah Dinilai</span>
+                                @elseif ($isRevision)
+                                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Perlu Revisi</span>
                                 @elseif ($isSubmitted)
-                                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">Sudah Dikumpulkan</span>
+                                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">Menunggu Penilaian</span>
                                 @elseif ($isLate)
                                     <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat</span>
                                 @else
@@ -177,9 +198,9 @@
                                 @endif
                             </div>
 
-                            <details class="rounded-xl border border-slate-200 dark:border-slate-700" @if ((int) request()->query('tugas_id') === (int) $task->getKey()) open @endif>
+                            <details class="rounded-xl border border-slate-200 dark:border-slate-700" @if ((int) request()->query('tugas_id') === (int) $task->getKey() || $isOldSubmission) open @endif>
                                 <summary class="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:text-blue-200 dark:hover:bg-slate-800">
-                                    {{ $canSubmit ? ($isSubmitted ? 'Lihat / Ubah Pengumpulan' : 'Kerjakan / Kumpulkan Tugas') : 'Lihat Detail Tugas' }}
+                                    {{ $isSubmitted ? 'Lihat Jawaban' : ($canSubmit ? 'Kerjakan / Kumpulkan Tugas' : 'Lihat Detail Tugas') }}
                                 </summary>
                                 <div class="flex flex-col gap-4 border-t border-slate-100 p-4 dark:border-slate-700">
                                     <div class="max-w-none text-sm leading-relaxed text-slate-700 dark:text-slate-300 [&_a]:text-blue-700 [&_a]:underline [&_h1]:my-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-base [&_h2]:font-bold [&_h3]:my-3 [&_h3]:text-base [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:font-bold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 dark:[&_a]:text-blue-300">
@@ -200,10 +221,16 @@
                                             </div>
                                         @endif
                                         @if ($submission->file_jawaban)
-                                            <p class="text-sm text-slate-600 dark:text-slate-300">File jawaban sudah tersimpan.</p>
+                                            <a class="w-fit rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-slate-800" href="{{ asset('storage/'.$submission->file_jawaban) }}" target="_blank" rel="noopener">Lihat / Unduh Jawaban: {{ basename($submission->file_jawaban) }}</a>
                                         @endif
                                         @if ($submission->catatan_siswa)
                                             <p class="whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $submission->catatan_siswa }}</p>
+                                        @endif
+                                        @if ($isRevision && $submission->feedback_guru)
+                                            <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" role="alert">
+                                                <p class="font-bold">Catatan revisi dari guru</p>
+                                                <p class="mt-1 whitespace-pre-line text-sm">{{ $submission->feedback_guru }}</p>
+                                            </div>
                                         @endif
                                         @if ($isGraded)
                                             <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950">
@@ -212,18 +239,19 @@
                                                     <p class="mt-1 whitespace-pre-line text-sm text-emerald-800 dark:text-emerald-300">Feedback guru: {{ $submission->feedback_guru }}</p>
                                                 @endif
                                             </div>
-                                        @elseif ($isSubmitted)
+                                        @elseif ($isSubmitted && ! $isRevision)
                                             <p class="rounded-xl bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200">Pengumpulan menunggu penilaian guru.</p>
                                         @endif
                                     @endif
 
-                                    @if ($canSubmit)
+                                    @if ($canSubmit && ! $isSubmitted)
                                         <form class="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-700" method="POST" action="{{ route('siswa.pembelajaran.tugas.submit', $task) }}" enctype="multipart/form-data">
                                             @csrf
+                                            <input type="hidden" name="tugas_id" value="{{ $task->getKey() }}">
                                             @if ($task->jenis === 'kelompok')
                                                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                                     Nama Kelompok
-                                                    <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" type="text" name="nama_kelompok" value="{{ old('nama_kelompok', $submission?->nama_kelompok) }}" maxlength="255" required>
+                                                    <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" type="text" name="nama_kelompok" value="{{ $editGroupName }}" maxlength="255" required>
                                                 </label>
                                                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                                     Anggota Kelompok
@@ -233,7 +261,7 @@
                                                                 $alreadyInOtherGroup = in_array($classmate->getKey(), $takenMemberIds, true)
                                                                     && ! in_array($classmate->getKey(), $selectedMembers, true);
                                                             @endphp
-                                                            <option value="{{ $classmate->getKey() }}" @selected(in_array($classmate->getKey(), $selectedMembers, true)) @disabled($alreadyInOtherGroup)>{{ $classmate->user?->name ?? 'Siswa' }}{{ $alreadyInOtherGroup ? ' · sudah di kelompok lain' : '' }}</option>
+                                                            <option value="{{ $classmate->getKey() }}" @selected(in_array($classmate->getKey(), $editSelectedMembers, true)) @disabled($alreadyInOtherGroup)>{{ $classmate->user?->name ?? 'Siswa' }}{{ $alreadyInOtherGroup ? ' · sudah di kelompok lain' : '' }}</option>
                                                         @endforeach
                                                     </select>
                                                     <span class="text-xs font-normal text-slate-500">Anda otomatis terdaftar sebagai koordinator. Pilih hingga {{ max(1, (int) $task->jumlah_anggota_kelompok - 1) }} teman.</span>
@@ -245,9 +273,9 @@
                                             </label>
                                             <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                                 Catatan / Teks Jawaban
-                                                <textarea class="min-h-24 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" name="catatan_siswa" maxlength="10000" placeholder="Tulis jawaban atau catatan untuk guru...">{{ old('catatan_siswa', $submission?->catatan_siswa) }}</textarea>
+                                                <textarea class="min-h-24 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" name="catatan_siswa" maxlength="10000" placeholder="Tulis jawaban atau catatan untuk guru...">{{ $editStudentNote }}</textarea>
                                             </label>
-                                            <p class="text-xs text-slate-500">Isi catatan atau unggah file. Jawaban dapat diubah sampai tenggat selama belum dinilai.</p>
+                                            <p class="text-xs text-slate-500">Pengumpulan baru harus dikirim sebelum tenggat. Jawaban yang belum dinilai masih dapat diperbarui.</p>
                                             <button class="w-fit rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit">{{ $isSubmitted ? 'Simpan Perubahan' : 'Kumpulkan Tugas' }}</button>
                                         </form>
                                     @elseif ($submission && $task->jenis === 'kelompok' && ! $isLeader && ! $isGraded)
@@ -257,6 +285,63 @@
                                     @endif
                                 </div>
                             </details>
+                            @if ($canEditSubmission)
+                                <button class="w-fit rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700" type="button" data-open-edit-dialog>Edit Jawaban</button>
+                                <dialog class="m-auto max-h-[90vh] w-[min(42rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900" data-edit-dialog @if ($isOldSubmission && $errors->hasAny(['file_jawaban', 'catatan_siswa', 'nama_kelompok', 'anggota_ids'])) data-open-for-errors @endif>
+                                    <div class="flex flex-col gap-4 p-5 sm:p-6" data-edit-step="confirm">
+                                        <div>
+                                            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Konfirmasi Edit Jawaban</h3>
+                                            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Apakah Anda yakin ingin mengubah jawaban tugas ini?</p>
+                                        </div>
+                                        <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+                                            <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200" type="button" data-cancel-edit>Batal</button>
+                                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="button" data-confirm-edit>Ya, Ubah</button>
+                                        </div>
+                                    </div>
+                                    <form class="flex flex-col gap-4 p-5 sm:p-6" method="POST" action="{{ route('siswa.pembelajaran.tugas.submit', $task) }}" enctype="multipart/form-data" data-edit-step="form" hidden>
+                                        @csrf
+                                        <input type="hidden" name="tugas_id" value="{{ $task->getKey() }}">
+                                        @if ($task->jenis === 'kelompok')
+                                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                                Nama Kelompok
+                                                <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" type="text" name="nama_kelompok" value="{{ $editGroupName }}" maxlength="255" required>
+                                            </label>
+                                            <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                                Anggota Kelompok
+                                                <select class="min-h-32 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" name="anggota_ids[]" multiple required>
+                                                    @foreach ($classmates as $classmate)
+                                                        @php
+                                                            $alreadyInOtherGroup = in_array($classmate->getKey(), $takenMemberIds, true)
+                                                                && ! in_array($classmate->getKey(), $selectedMembers, true);
+                                                            $isSelectedMember = in_array(
+                                                                $classmate->getKey(),
+                                                                $editSelectedMembers,
+                                                                true,
+                                                            );
+                                                        @endphp
+                                                        <option value="{{ $classmate->getKey() }}" @selected($isSelectedMember) @disabled($alreadyInOtherGroup)>{{ $classmate->user?->name ?? 'Siswa' }}{{ $alreadyInOtherGroup ? ' · sudah di kelompok lain' : '' }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                        @endif
+                                        @if ($submission->file_jawaban)
+                                            <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">File saat ini tetap tersimpan. Pilih file baru jika ingin menggantinya.</p>
+                                        @endif
+                                        <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                            Unggah File Jawaban Baru (PDF, DOCX, ZIP, atau gambar)
+                                            <input class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" type="file" name="file_jawaban" accept=".pdf,.docx,.zip,.jpg,.jpeg,.png,.webp">
+                                        </label>
+                                        <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                            Catatan / Teks Jawaban
+                                            <textarea class="min-h-24 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" name="catatan_siswa" maxlength="10000" placeholder="Tulis jawaban atau catatan untuk guru...">{{ $editStudentNote }}</textarea>
+                                        </label>
+                                        <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
+                                            <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200" type="button" data-cancel-edit>Batal</button>
+                                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Perubahan</button>
+                                        </footer>
+                                    </form>
+                                </dialog>
+                            @endif
                         </article>
                     @empty
                         <p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 lg:col-span-2">Belum ada tugas untuk kelas dan mata pelajaran ini.</p>
@@ -306,7 +391,11 @@
                 <section class="flex flex-col gap-4" aria-label="Rekap nilai tugas">
                     <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Nilai Tugas</h2>
                     @php
-                        $hasTaskGrades = $allTasks->contains(fn ($task) => in_array($taskSubmissions->get($task->getKey())?->status, ['dikumpulkan', 'dinilai'], true));
+                        $hasTaskGrades = $allTasks->contains(fn ($task) => in_array(
+                            $taskSubmissions->get($task->getKey())?->status,
+                            ['dikumpulkan', 'menunggu', 'revisi', 'dinilai'],
+                            true,
+                        ));
                     @endphp
                     @if ($hasTaskGrades)
                         <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -323,13 +412,13 @@
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                     @foreach ($allTasks as $task)
                                         @php $submission = $taskSubmissions->get($task->getKey()); @endphp
-                                        @continue(! $submission || ! in_array($submission->status, ['dikumpulkan', 'dinilai'], true))
+                                        @continue(! $submission || ! in_array($submission->status, ['dikumpulkan', 'menunggu', 'revisi', 'dinilai'], true))
                                         <tr>
                                             <td class="px-5 py-4 font-semibold text-slate-900 dark:text-slate-100">{{ $task->judul }}</td>
                                             <td class="px-4 py-4 text-slate-600 dark:text-slate-300">{{ $task->mataPelajaran?->nama_mapel }}</td>
                                             <td class="px-4 py-4 text-slate-600 dark:text-slate-300">{{ $task->jenis === 'kelompok' ? 'Kelompok' : 'Individu' }}</td>
-                                            <td class="px-4 py-4 font-semibold text-slate-700 dark:text-slate-200">{{ $submission->nilai !== null ? $submission->nilai.'/100' : 'Menunggu penilaian' }}</td>
-                                            <td class="whitespace-pre-line px-5 py-4 text-slate-600 dark:text-slate-300">{{ $submission->status === 'dinilai' ? ($submission->feedback_guru ?: 'Sudah dinilai') : 'Sudah dikumpulkan' }}</td>
+                                            <td class="px-4 py-4 font-semibold text-slate-700 dark:text-slate-200">{{ $submission->nilai !== null ? $submission->nilai.'/100' : ($submission->status === 'revisi' ? 'Perlu Revisi' : 'Menunggu penilaian') }}</td>
+                                            <td class="whitespace-pre-line px-5 py-4 text-slate-600 dark:text-slate-300">{{ $submission->status === 'dinilai' ? ($submission->feedback_guru ?: 'Sudah dinilai') : ($submission->status === 'revisi' ? ($submission->feedback_guru ?: 'Menunggu jawaban revisi') : 'Menunggu penilaian guru') }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -371,4 +460,38 @@
             @endif
         @endif
     </div>
+    <script>
+        (() => {
+            document.querySelectorAll('[data-open-edit-dialog]').forEach((button) => {
+                const article = button.closest('article');
+                const dialog = article?.querySelector('[data-edit-dialog]');
+                const confirmation = dialog?.querySelector('[data-edit-step="confirm"]');
+                const form = dialog?.querySelector('[data-edit-step="form"]');
+
+                if (!dialog || !confirmation || !form) {
+                    return;
+                }
+
+                button.addEventListener('click', () => dialog.showModal());
+                dialog.querySelector('[data-confirm-edit]')?.addEventListener('click', () => {
+                    confirmation.hidden = true;
+                    form.hidden = false;
+                    form.querySelector('input:not([type="hidden"]), textarea, select')?.focus();
+                });
+                dialog.querySelectorAll('[data-cancel-edit]').forEach((cancelButton) => {
+                    cancelButton.addEventListener('click', () => dialog.close());
+                });
+                dialog.addEventListener('close', () => {
+                    confirmation.hidden = false;
+                    form.hidden = true;
+                });
+
+                if (dialog.hasAttribute('data-open-for-errors')) {
+                    confirmation.hidden = true;
+                    form.hidden = false;
+                    dialog.showModal();
+                }
+            });
+        })();
+    </script>
 @endsection
