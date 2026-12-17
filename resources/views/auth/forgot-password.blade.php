@@ -67,7 +67,7 @@
                     @endif
 
                     @if ($step === 'email')
-                        <form class="login-form" method="POST" action="{{ route('password.email') }}">
+                        <form class="login-form" method="POST" action="{{ route('password.email', [], false) }}">
                             @csrf
                             <label class="login-field" for="forgot-email">
                                 <span>Email</span>
@@ -94,7 +94,7 @@
                         @if ($otpExpired)
                             <p class="login-error" role="status">Kode sebelumnya sudah kedaluwarsa. Minta kode OTP baru untuk melanjutkan.</p>
                         @endif
-                        <form class="login-form" method="POST" action="{{ route('password.otp.verify') }}">
+                        <form class="login-form" method="POST" action="{{ route('password.otp.verify', [], false) }}" data-disable-on-submit>
                             @csrf
                             <label class="login-field" for="otp">
                                 <span>Kode OTP (6 digit)</span>
@@ -108,6 +108,7 @@
                                     maxlength="6"
                                     autocomplete="one-time-code"
                                     placeholder="000000"
+                                    value="{{ old('otp') }}"
                                     @if ($errors->has('otp')) aria-invalid="true" @endif
                                     required
                                 >
@@ -117,13 +118,13 @@
                             </label>
                             <button class="login-submit" type="submit">Verifikasi Kode OTP</button>
                         </form>
-                        <form class="login-form" method="POST" action="{{ route('password.email') }}">
+                        <form class="login-form" method="POST" action="{{ route('password.email', [], false) }}">
                             @csrf
                             <button class="login-secondary-action" type="submit">Kirim Ulang Kode OTP</button>
                         </form>
                     @else
                         <p class="login-form-note">Email terverifikasi: <strong>{{ $email }}</strong></p>
-                        <form class="login-form" method="POST" action="{{ route('password.update') }}">
+                        <form class="login-form" method="POST" action="{{ route('password.update', [], false) }}">
                             @csrf
                             <label class="login-field" for="new-password">
                                 <span>Kata Sandi Baru</span>

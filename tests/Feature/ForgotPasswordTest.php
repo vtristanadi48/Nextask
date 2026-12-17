@@ -113,7 +113,16 @@ class ForgotPasswordTest extends TestCase
         $this->get(route('password.reset'))
             ->assertOk()
             ->assertSee('Buat Kata Sandi Baru')
+            ->assertSee('action="/lupa-password/reset"', false)
             ->assertSee($user->email);
+    }
+
+    public function test_otp_form_posts_to_the_current_host_as_a_relative_url(): void
+    {
+        $this->withSession(['password_reset_email' => 'student@example.test'])
+            ->get('/lupa-password/verifikasi-otp', ['Host' => '10.35.145.242'])
+            ->assertOk()
+            ->assertSee('action="/lupa-password/verifikasi-otp"', false);
     }
 
     public function test_invalid_otp_does_not_verify_the_session(): void
@@ -122,11 +131,11 @@ class ForgotPasswordTest extends TestCase
         $this->requestOtp($user);
 
         $this->from(route('password.otp'))
+            ->followingRedirects()
             ->post(route('password.otp.verify'), ['otp' => '000000'])
-            ->assertRedirect(route('password.otp'))
-            ->assertSessionHasErrors([
-                'otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Minta kode OTP baru.',
-            ])
+            ->assertOk()
+            ->assertSee('value="000000"', false)
+            ->assertSee('Kode OTP tidak valid atau telah kedaluwarsa. Minta kode OTP baru.')
             ->assertSessionMissing('password_reset_otp_verified');
     }
 

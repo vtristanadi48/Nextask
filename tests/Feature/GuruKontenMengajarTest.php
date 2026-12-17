@@ -48,16 +48,18 @@ class GuruKontenMengajarTest extends TestCase
             ->assertSee('href="'.route('guru.konten-mengajar').'"', false)
             ->assertSee('class="dashboard-sidebar-link is-active"', false);
 
-        foreach (['tugas', 'tugas-kelompok', 'ujian', 'cek-tugas'] as $tab) {
+        foreach (['tugas', 'tugas-kelompok', 'ujian'] as $tab) {
             $this->get(route('guru.konten-mengajar', ['tab' => $tab]))->assertOk();
         }
+        $this->get(route('guru.konten-mengajar', ['tab' => 'cek-tugas']))
+            ->assertRedirect(route('guru.konten-mengajar', ['tab' => 'tugas']));
     }
 
     public function test_assigned_teacher_can_render_each_content_tab(): void
     {
         [$teacher, , $kelas] = $this->createAssignedTeacher();
 
-        foreach (['materi', 'tugas', 'tugas-kelompok', 'ujian', 'cek-tugas'] as $tab) {
+        foreach (['materi', 'tugas', 'tugas-kelompok', 'ujian'] as $tab) {
             $response = $this->actingAs($teacher)
                 ->get(route('guru.konten-mengajar', ['tab' => $tab]));
 
@@ -67,6 +69,71 @@ class GuruKontenMengajarTest extends TestCase
                 $response->assertSee($kelas->nama_kelas);
             }
         }
+    }
+
+    public function test_group_task_detail_page_shows_its_submission_list(): void
+    {
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $profile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'kelompok',
+            'judul' => 'Proyek Kelompok',
+            'instruksi' => 'Kerjakan bersama.',
+            'tenggat_waktu' => now()->addDay(),
+            'jumlah_anggota_kelompok' => 4,
+        ]);
+        $student = User::factory()->withRole('siswa')->create();
+        $studentProfile = SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '1234567890',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+        PengumpulanTugas::query()->create([
+            'tugas_pelajaran_id' => $task->getKey(),
+            'siswa_profile_id' => $studentProfile->getKey(),
+            'nama_kelompok' => 'Kelompok Rajin',
+            'status' => 'dikumpulkan',
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar', [
+                'tab' => 'cek-tugas',
+                'tugas_id' => $task->getKey(),
+            ]))
+            ->assertRedirect(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]));
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar', [
+                'tab' => 'tugas-kelompok',
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+            ]))
+            ->assertOk()
+            ->assertSee('Detail Tugas')
+            ->assertSee(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]))
+            ->assertDontSee('Pengumpulan Siswa');
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]))
+            ->assertOk()
+            ->assertSee('Detail Tugas')
+            ->assertSee('Proyek Kelompok')
+            ->assertSee('Kerjakan bersama.')
+            ->assertSee($kelas->nama_kelas)
+            ->assertSee($subject->nama_mapel)
+            ->assertSee('Pengumpulan Siswa')
+            ->assertSee('Kelompok Rajin')
+            ->assertSee($student->name)
+            ->assertSee('Beri Nilai')
+            ->assertSee('← Kembali ke Tugas Kelompok');
     }
 
     public function test_quiz_routes_are_unavailable(): void
@@ -261,6 +328,31 @@ class GuruKontenMengajarTest extends TestCase
             ->assertDontSee('Materi Pribadi');
     }
 
+    public function test_teacher_cannot_view_another_teachers_task_details(): void
+    {
+        [$teacher, , $kelas, $subject] = $this->createAssignedTeacher();
+        $otherTeacher = User::factory()->withRole('guru')->create();
+        $otherProfile = GuruProfile::query()->create([
+            'user_id' => $otherTeacher->getKey(),
+            'nip' => '198501012010011003',
+        ]);
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $otherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas Privat',
+            'instruksi' => 'Tidak boleh dibuka guru lain.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]))
+            ->assertNotFound();
+    }
+
     public function test_guru_can_grade_only_submissions_for_their_own_tasks(): void
     {
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
@@ -290,7 +382,18 @@ class GuruKontenMengajarTest extends TestCase
                 'nilai' => 87,
                 'feedback_guru' => 'Argumen sudah jelas.',
             ])
-            ->assertRedirect(route('guru.konten-mengajar', ['tab' => 'cek-tugas']));
+            ->assertRedirect(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]));
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]))
+            ->assertOk()
+            ->assertSee('Pengumpulan Siswa')
+            ->assertSee($student->name)
+            ->assertSee('Ubah Nilai');
 
         $this->assertDatabaseHas('pengumpulan_tugas', [
             'id' => $submission->getKey(),
@@ -427,17 +530,25 @@ class GuruKontenMengajarTest extends TestCase
             'status' => 'dikumpulkan',
         ]);
 
-        foreach (['materi', 'tugas', 'ujian', 'cek-tugas'] as $tab) {
+        foreach (['materi', 'tugas', 'ujian'] as $tab) {
             $response = $this->actingAs($teacher)
                 ->get(route('guru.konten-mengajar', ['tab' => $tab]))
                 ->assertOk();
 
-            if (! in_array($tab, ['materi', 'tugas'], true)) {
+            if ($tab === 'ujian') {
                 $response->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
             }
 
             $response->assertDontSee($unsafeText, false);
         }
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee($unsafeText, false);
     }
 
     public function test_material_description_rich_text_is_formatted_and_unsafe_markup_is_removed(): void
@@ -618,6 +729,69 @@ class GuruKontenMengajarTest extends TestCase
             ->assertSee('Edit Soal')
             ->assertSee('Hasil &amp; Koreksi', false)
             ->assertSee(route('guru.konten-mengajar.evaluasi.create', ['kategori' => 'ujian']), false);
+    }
+
+    public function test_exam_schedule_is_saved_in_utc_and_shown_in_local_time(): void
+    {
+        $this->travelTo('2026-12-16 04:50:00');
+        [$teacher, , $kelas, $subject] = $this->createAssignedTeacher();
+
+        $this->actingAs($teacher)
+            ->post(route('guru.konten-mengajar.evaluasi.store', ['kategori' => 'ujian']), [
+                'from_builder' => '1',
+                'judul' => 'Jadwal Zona Waktu',
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'waktu_mulai' => '2026-12-16T11:45',
+                'waktu_selesai' => '2026-12-16T17:00',
+                'durasi_menit' => 60,
+                'status_publikasi' => 'terbit',
+                'soals' => [
+                    [
+                        'tipe_soal' => SoalEvaluasi::TIPE_PILIHAN_GANDA,
+                        'pertanyaan' => 'Pertanyaan jadwal',
+                        'opsi_jawaban' => [
+                            ['kode' => 'A', 'teks' => 'Jawaban benar'],
+                            ['kode' => 'B', 'teks' => 'Jawaban salah'],
+                        ],
+                        'kunci_jawaban' => ['A'],
+                        'bobot_nilai' => 10,
+                        'wajib_diisi' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $evaluasi = Evaluasi::query()->where('judul', 'Jadwal Zona Waktu')->firstOrFail();
+
+        $this->assertDatabaseHas('evaluasis', [
+            'id' => $evaluasi->getKey(),
+            'waktu_mulai' => '2026-12-16 04:45:00',
+            'waktu_selesai' => '2026-12-16 10:00:00',
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.evaluasi.edit', $evaluasi))
+            ->assertOk()
+            ->assertSee('2026-12-16T11:45');
+
+        $student = User::factory()->withRole('siswa')->create();
+        SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '1234567890',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('siswa.pembelajaran', ['tab' => 'ujian']))
+            ->assertOk()
+            ->assertSee('Sedang Berlangsung')
+            ->assertSee('11:45')
+            ->assertSee('17:00');
+
+        $this->get(route('siswa.ujian.kerjakan', $evaluasi))
+            ->assertOk()
+            ->assertSee('Jadwal Zona Waktu');
     }
 
     public function test_teacher_can_save_draft_update_questions_and_grade_essay_answers(): void

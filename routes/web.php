@@ -160,6 +160,9 @@ Route::middleware(['auth', 'force.credentials.change'])->group(function () {
                     Route::post('/tugas/{jenis}', 'storeTugas')
                         ->whereIn('jenis', ['individu', 'kelompok'])
                         ->name('tugas.store');
+                    Route::get('/tugas/{tugasPelajaran}', 'showTugas')
+                        ->whereNumber('tugasPelajaran')
+                        ->name('tugas.show');
                     Route::put('/tugas/{tugasPelajaran}', 'updateTugas')
                         ->whereNumber('tugasPelajaran')
                         ->name('tugas.update');

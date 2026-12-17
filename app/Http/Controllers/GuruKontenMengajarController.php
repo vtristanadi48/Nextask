@@ -15,6 +15,7 @@ use App\Models\TugasPelajaran;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -30,7 +31,7 @@ class GuruKontenMengajarController extends Controller
 
     private const OPTION_CODES = ['A', 'B', 'C', 'D', 'E'];
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $filters = $request->validate([
             'tab' => ['nullable', Rule::in(self::TABS)],
@@ -41,6 +42,22 @@ class GuruKontenMengajarController extends Controller
         $tab = $filters['tab'] ?? 'materi';
         $guruProfile = $request->user()->guruProfile;
         $assignments = $this->teacherAssignments($guruProfile);
+        $selectedTaskId = $filters['tugas_id'] ?? null;
+
+        if ($selectedTaskId !== null) {
+            $guruProfile = $this->guruProfile($request);
+            $task = TugasPelajaran::query()
+                ->where('guru_profile_id', $guruProfile->getKey())
+                ->findOrFail($selectedTaskId);
+
+            return redirect()->route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]);
+        }
+
+        if ($tab === 'cek-tugas') {
+            return redirect()->route('guru.konten-mengajar', ['tab' => 'tugas']);
+        }
 
         if (isset($filters['kelas_id']) || isset($filters['mata_pelajaran_id'])) {
             $hasMatchingAssignment = $assignments->contains(
@@ -65,9 +82,6 @@ class GuruKontenMengajarController extends Controller
         $individualTasks = collect();
         $groupTasks = collect();
         $evaluations = collect();
-        $taskOptions = collect();
-        $submissions = null;
-        $selectedTaskId = $filters['tugas_id'] ?? null;
 
         if ($guruProfile !== null) {
             if ($tab === 'materi') {
@@ -80,7 +94,7 @@ class GuruKontenMengajarController extends Controller
                     ->get();
             }
 
-            if (in_array($tab, ['tugas', 'tugas-kelompok', 'cek-tugas'], true)) {
+            if (in_array($tab, ['tugas', 'tugas-kelompok'], true)) {
                 $taskQuery = TugasPelajaran::query()
                     ->where('guru_profile_id', $guruProfile->getKey())
                     ->with(['kelas', 'mataPelajaran'])
@@ -92,30 +106,13 @@ class GuruKontenMengajarController extends Controller
                     ->when(isset($baseFilters['mata_pelajaran_id']), fn (Builder $query): Builder => $query->where('mata_pelajaran_id', $baseFilters['mata_pelajaran_id']))
                     ->latest();
 
-                if ($tab === 'tugas') {
-                    $individualTasks = (clone $taskQuery)->where('jenis', 'individu')->get();
-                } elseif ($tab === 'tugas-kelompok') {
-                    $groupTasks = (clone $taskQuery)->where('jenis', 'kelompok')->get();
-                } else {
-                    $taskOptions = (clone $taskQuery)->get();
-                    if ($selectedTaskId !== null && ! $taskOptions->contains('id', (int) $selectedTaskId)) {
-                        throw ValidationException::withMessages([
-                            'tugas_id' => 'Pilih tugas yang Anda buat dan sesuai dengan filter kelas/mapel.',
-                        ]);
-                    }
+                $taskKind = $tab === 'tugas' ? 'individu' : 'kelompok';
+                $currentTaskQuery = (clone $taskQuery)->where('jenis', $taskKind);
 
-                    $submissions = PengumpulanTugas::query()
-                        ->whereHas('tugasPelajaran', function (Builder $query) use ($guruProfile, $baseFilters, $selectedTaskId): void {
-                            $query->where('guru_profile_id', $guruProfile->getKey())
-                                ->when(isset($baseFilters['kelas_id']), fn (Builder $taskQuery): Builder => $taskQuery->where('kelas_id', $baseFilters['kelas_id']))
-                                ->when(isset($baseFilters['mata_pelajaran_id']), fn (Builder $taskQuery): Builder => $taskQuery->where('mata_pelajaran_id', $baseFilters['mata_pelajaran_id']))
-                                ->when($selectedTaskId !== null, fn (Builder $taskQuery): Builder => $taskQuery->whereKey($selectedTaskId));
-                        })
-                        ->with(['tugasPelajaran', 'siswaProfile.user', 'anggota.siswaProfile.user'])
-                        ->orderByDesc('waktu_kumpul')
-                        ->orderByDesc('id')
-                        ->paginate(20)
-                        ->withQueryString();
+                if ($tab === 'tugas') {
+                    $individualTasks = (clone $currentTaskQuery)->get();
+                } else {
+                    $groupTasks = (clone $currentTaskQuery)->get();
                 }
             }
 
@@ -150,12 +147,28 @@ class GuruKontenMengajarController extends Controller
             'subjectOptions' => $subjectOptions,
             'selectedKelasId' => $filters['kelas_id'] ?? '',
             'selectedMataPelajaranId' => $filters['mata_pelajaran_id'] ?? '',
-            'selectedTaskId' => $selectedTaskId ?? '',
             'materials' => $materials,
             'individualTasks' => $individualTasks,
             'groupTasks' => $groupTasks,
             'evaluations' => $evaluations,
-            'taskOptions' => $taskOptions,
+        ]);
+    }
+
+    public function showTugas(Request $request, TugasPelajaran $tugasPelajaran): View
+    {
+        $guruProfile = $this->guruProfile($request);
+        abort_unless($tugasPelajaran->guru_profile_id === $guruProfile->getKey(), 404);
+
+        $tugasPelajaran->load(['kelas', 'mataPelajaran']);
+        $submissions = $tugasPelajaran->pengumpulanTugas()
+            ->with(['siswaProfile.user', 'anggota.siswaProfile.user'])
+            ->orderByDesc('waktu_kumpul')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('guru.tugas-detail', [
+            'task' => $tugasPelajaran,
             'submissions' => $submissions,
         ]);
     }
@@ -348,8 +361,8 @@ class GuruKontenMengajarController extends Controller
             'deskripsi' => '',
             'kelas_id' => $defaultKelasId,
             'mata_pelajaran_id' => $defaultMapelId,
-            'waktu_mulai' => now()->addHour()->startOfHour()->format('Y-m-d\TH:i'),
-            'waktu_selesai' => now()->addDays(2)->startOfHour()->format('Y-m-d\TH:i'),
+            'waktu_mulai' => now(config('app.local_timezone'))->addHour()->startOfHour()->format('Y-m-d\TH:i'),
+            'waktu_selesai' => now(config('app.local_timezone'))->addDays(2)->startOfHour()->format('Y-m-d\TH:i'),
             'durasi_menit' => 90,
             'acak_soal' => false,
             'acak_opsi' => false,
@@ -419,8 +432,8 @@ class GuruKontenMengajarController extends Controller
             'deskripsi' => $evaluasi->deskripsi ?? '',
             'kelas_id' => (string) $evaluasi->kelas_id,
             'mata_pelajaran_id' => (string) $evaluasi->mata_pelajaran_id,
-            'waktu_mulai' => $evaluasi->waktu_mulai->format('Y-m-d\TH:i'),
-            'waktu_selesai' => $evaluasi->waktu_selesai->format('Y-m-d\TH:i'),
+            'waktu_mulai' => $evaluasi->waktu_mulai->copy()->setTimezone(config('app.local_timezone'))->format('Y-m-d\TH:i'),
+            'waktu_selesai' => $evaluasi->waktu_selesai->copy()->setTimezone(config('app.local_timezone'))->format('Y-m-d\TH:i'),
             'durasi_menit' => $evaluasi->durasi_menit,
             'acak_soal' => (bool) $evaluasi->acak_soal,
             'acak_opsi' => (bool) $evaluasi->acak_opsi,
@@ -812,7 +825,13 @@ class GuruKontenMengajarController extends Controller
             'status' => 'dinilai',
         ]);
 
-        return $this->redirectToTab($request, 'cek-tugas', 'Nilai dan umpan balik berhasil disimpan.');
+        $task = $pengumpulanTugas->tugasPelajaran;
+
+        return redirect()
+            ->route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ])
+            ->with('status', 'Nilai dan umpan balik berhasil disimpan.');
     }
 
     private function validateAndNormalizeEvaluation(Request $request, GuruProfile $guruProfile): array
@@ -874,8 +893,8 @@ class GuruKontenMengajarController extends Controller
             'semester_id' => $data['semester_id'] ?? null,
             'judul' => $data['judul'],
             'deskripsi' => $data['deskripsi'] ?? null,
-            'waktu_mulai' => $data['waktu_mulai'],
-            'waktu_selesai' => $data['waktu_selesai'],
+            'waktu_mulai' => Carbon::parse($data['waktu_mulai'], config('app.local_timezone'))->utc(),
+            'waktu_selesai' => Carbon::parse($data['waktu_selesai'], config('app.local_timezone'))->utc(),
             'durasi_menit' => (int) $data['durasi_menit'],
             'acak_soal' => $request->boolean('acak_soal'),
             'acak_opsi' => $request->boolean('acak_opsi'),

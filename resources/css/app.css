@@ -1050,6 +1050,7 @@
 .dashboard-content {
     grid-column: 2;
     min-width: 0;
+    overflow-x: clip;
     padding: 38px clamp(24px, 4vw, 56px) 56px;
 }
 

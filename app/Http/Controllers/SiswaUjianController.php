@@ -46,6 +46,20 @@ class SiswaUjianController extends Controller
             return redirect()->route('siswa.ujian.hasil', $evaluasi);
         }
 
+        if (
+            $evaluasi->batas_pindah_tab !== null
+            && $attempt->jumlah_pindah_tab > $evaluasi->batas_pindah_tab
+        ) {
+            $this->finalizeAttempt(
+                $evaluasi,
+                $attempt,
+                $this->storedAnswers($attempt, $evaluasi->soalEvaluasis),
+                tabSwitchAutoSubmission: true,
+            );
+
+            return redirect()->route('siswa.ujian.hasil', $evaluasi);
+        }
+
         $savedAnswers = $attempt->jawabanEvaluasis()
             ->get()
             ->keyBy('soal_evaluasi_id');
@@ -73,6 +87,7 @@ class SiswaUjianController extends Controller
                     'bobot_nilai' => $question->bobot_nilai,
                     'wajib_diisi' => $question->wajib_diisi,
                     'jawaban' => is_array($savedAnswer) ? $savedAnswer : [],
+                    'ragu_ragu' => (bool) ($savedAnswers->get($question->getKey())?->ragu_ragu ?? false),
                 ];
             });
 
@@ -87,8 +102,6 @@ class SiswaUjianController extends Controller
             'attempt' => $attempt,
             'questions' => $questions,
             'deadlineTimestamp' => $deadline->timestamp,
-            'autoSubmit' => $evaluasi->batas_pindah_tab !== null
-                && $attempt->jumlah_pindah_tab > $evaluasi->batas_pindah_tab,
         ]);
     }
 
@@ -98,13 +111,16 @@ class SiswaUjianController extends Controller
         $this->assertAccessibleExam($evaluasi, $studentProfile);
         $validated = $request->validate([
             'jawaban' => ['nullable', 'array'],
+            'ragu_ragu' => ['nullable', 'array'],
+            'ragu_ragu.*' => ['boolean'],
         ]);
         $attempt = $this->activeAttempt($evaluasi, $studentProfile);
 
         $questions = $evaluasi->soalEvaluasis()->get();
         $answers = $this->normalizeAnswers($questions, $validated['jawaban'] ?? [], false);
+        $uncertainQuestions = $this->normalizeUncertainQuestions($questions, $validated['ragu_ragu'] ?? []);
 
-        DB::transaction(function () use ($evaluasi, $attempt, $questions, $answers): void {
+        DB::transaction(function () use ($evaluasi, $attempt, $questions, $answers, $uncertainQuestions): void {
             $lockedAttempt = HasilEvaluasi::query()
                 ->whereKey($attempt->getKey())
                 ->lockForUpdate()
@@ -124,6 +140,7 @@ class SiswaUjianController extends Controller
                     ],
                     [
                         'jawaban_siswa' => $answers[$question->getKey()] ?? [],
+                        'ragu_ragu' => $uncertainQuestions[$question->getKey()] ?? false,
                         'is_benar' => null,
                         'skor_diperoleh' => null,
                     ],
@@ -140,7 +157,8 @@ class SiswaUjianController extends Controller
         $this->assertAccessibleExam($evaluasi, $studentProfile);
         $attempt = $this->activeAttempt($evaluasi, $studentProfile);
 
-        $attempt = DB::transaction(function () use ($attempt): HasilEvaluasi {
+        $shouldAutoSubmit = false;
+        $attempt = DB::transaction(function () use ($attempt, $evaluasi, &$shouldAutoSubmit): HasilEvaluasi {
             $lockedAttempt = HasilEvaluasi::query()
                 ->whereKey($attempt->getKey())
                 ->lockForUpdate()
@@ -148,14 +166,27 @@ class SiswaUjianController extends Controller
             abort_if($lockedAttempt->status !== 'sedang_dikerjakan', 409, 'Ujian ini sudah dikumpulkan.');
 
             $lockedAttempt->increment('jumlah_pindah_tab');
+            $lockedAttempt->refresh();
+            $shouldAutoSubmit = $evaluasi->batas_pindah_tab !== null
+                && $lockedAttempt->jumlah_pindah_tab > $evaluasi->batas_pindah_tab;
+
+            if ($shouldAutoSubmit) {
+                $this->finalizeLockedAttempt(
+                    $evaluasi,
+                    $lockedAttempt,
+                    $this->storedAnswers($lockedAttempt, $evaluasi->soalEvaluasis()->get()),
+                    $this->storedUncertainQuestions($lockedAttempt),
+                    true,
+                );
+            }
 
             return $lockedAttempt->refresh();
         });
 
         return response()->json([
             'jumlah_pindah_tab' => $attempt->jumlah_pindah_tab,
-            'auto_submit' => $evaluasi->batas_pindah_tab !== null
-                && $attempt->jumlah_pindah_tab > $evaluasi->batas_pindah_tab,
+            'auto_submit' => $shouldAutoSubmit,
+            'result_url' => $shouldAutoSubmit ? route('siswa.ujian.hasil', $evaluasi) : null,
         ]);
     }
 
@@ -165,6 +196,8 @@ class SiswaUjianController extends Controller
         $this->assertAccessibleExam($evaluasi, $studentProfile);
         $validated = $request->validate([
             'jawaban' => ['nullable', 'array'],
+            'ragu_ragu' => ['nullable', 'array'],
+            'ragu_ragu.*' => ['boolean'],
         ]);
         $attempt = $this->activeAttempt($evaluasi, $studentProfile);
 
@@ -174,6 +207,9 @@ class SiswaUjianController extends Controller
 
         $questions = $evaluasi->soalEvaluasis()->get();
         $deadlineReached = now()->greaterThanOrEqualTo($this->deadline($evaluasi, $attempt));
+        $uncertainQuestions = $deadlineReached
+            ? $this->storedUncertainQuestions($attempt)
+            : $this->normalizeUncertainQuestions($questions, $validated['ragu_ragu'] ?? []);
         if ($deadlineReached) {
             $answers = $this->storedAnswers($attempt, $questions);
         } else {
@@ -183,7 +219,7 @@ class SiswaUjianController extends Controller
             $answers = $this->normalizeAnswers($questions, $answersInput, true);
         }
 
-        $this->finalizeAttempt($evaluasi, $attempt, $answers);
+        $this->finalizeAttempt($evaluasi, $attempt, $answers, $uncertainQuestions);
 
         return redirect()->route('siswa.ujian.hasil', $evaluasi)
             ->with('status', 'Jawaban ujian berhasil dikumpulkan.');
@@ -213,6 +249,7 @@ class SiswaUjianController extends Controller
             'attempt' => $attempt,
             'showScore' => $evaluasi->tampilkan_nilai,
             'showReview' => $evaluasi->tampilkan_nilai && $evaluasi->tampilkan_pembahasan,
+            'autoSubmittedForTabSwitch' => $attempt->dikirim_karena_pindah_tab,
         ]);
     }
 
@@ -427,11 +464,51 @@ class SiswaUjianController extends Controller
     }
 
     /**
-     * @param  array<int, array<int, string>>  $answers
+     * @param  EloquentCollection<int, SoalEvaluasi>  $questions
+     * @return array<int, bool>
      */
-    private function finalizeAttempt(Evaluasi $evaluasi, HasilEvaluasi $attempt, array $answers): void
+    private function normalizeUncertainQuestions(EloquentCollection $questions, array $rawUncertainQuestions): array
     {
-        DB::transaction(function () use ($evaluasi, $attempt, $answers): void {
+        $allowedQuestionIds = array_fill_keys(array_map('strval', $questions->modelKeys()), true);
+        foreach (array_keys($rawUncertainQuestions) as $questionId) {
+            if (! isset($allowedQuestionIds[(string) $questionId])) {
+                throw ValidationException::withMessages([
+                    'ragu_ragu' => 'Penanda ragu-ragu berisi nomor soal yang tidak termasuk dalam ujian ini.',
+                ]);
+            }
+        }
+
+        return $questions->mapWithKeys(fn (SoalEvaluasi $question): array => [
+            $question->getKey() => filter_var(
+                $rawUncertainQuestions[$question->getKey()] ?? false,
+                FILTER_VALIDATE_BOOLEAN,
+            ),
+        ])->all();
+    }
+
+    /**
+     * @return array<int, bool>
+     */
+    private function storedUncertainQuestions(HasilEvaluasi $attempt): array
+    {
+        return $attempt->jawabanEvaluasis()
+            ->pluck('ragu_ragu', 'soal_evaluasi_id')
+            ->map(fn (mixed $isUncertain): bool => (bool) $isUncertain)
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $answers
+     * @param  array<int, bool>|null  $uncertainQuestions
+     */
+    private function finalizeAttempt(
+        Evaluasi $evaluasi,
+        HasilEvaluasi $attempt,
+        array $answers,
+        ?array $uncertainQuestions = null,
+        bool $tabSwitchAutoSubmission = false,
+    ): void {
+        DB::transaction(function () use ($evaluasi, $attempt, $answers, $uncertainQuestions, $tabSwitchAutoSubmission): void {
             $lockedAttempt = HasilEvaluasi::query()
                 ->whereKey($attempt->getKey())
                 ->lockForUpdate()
@@ -440,41 +517,63 @@ class SiswaUjianController extends Controller
                 return;
             }
 
-            $questions = $evaluasi->soalEvaluasis()->get();
-            if (now()->greaterThanOrEqualTo($this->deadline($evaluasi, $lockedAttempt))) {
-                $answers = $this->storedAnswers($lockedAttempt, $questions);
-            }
-
-            $automaticScore = 0;
-            $hasEssay = false;
-
-            foreach ($questions as $question) {
-                $answer = $answers[$question->getKey()] ?? [];
-                [$isCorrect, $score] = $this->gradeAnswer($question, $answer);
-                $hasEssay = $hasEssay || $question->tipe_soal === SoalEvaluasi::TIPE_ESAI;
-                $automaticScore += $score ?? 0;
-
-                JawabanEvaluasi::query()->updateOrCreate(
-                    [
-                        'hasil_evaluasi_id' => $lockedAttempt->getKey(),
-                        'soal_evaluasi_id' => $question->getKey(),
-                    ],
-                    [
-                        'jawaban_siswa' => $answer,
-                        'is_benar' => $isCorrect,
-                        'skor_diperoleh' => $score,
-                    ],
-                );
-            }
-
-            $lockedAttempt->update([
-                'waktu_selesai' => now(),
-                'skor_otomatis' => $automaticScore,
-                'skor_esai' => 0,
-                'total_skor' => $automaticScore,
-                'status' => $hasEssay ? 'perlu_koreksi' : 'selesai',
-            ]);
+            $this->finalizeLockedAttempt(
+                $evaluasi,
+                $lockedAttempt,
+                $answers,
+                $uncertainQuestions ?? $this->storedUncertainQuestions($lockedAttempt),
+                $tabSwitchAutoSubmission,
+            );
         });
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $answers
+     * @param  array<int, bool>  $uncertainQuestions
+     */
+    private function finalizeLockedAttempt(
+        Evaluasi $evaluasi,
+        HasilEvaluasi $lockedAttempt,
+        array $answers,
+        array $uncertainQuestions,
+        bool $tabSwitchAutoSubmission,
+    ): void {
+        $questions = $evaluasi->soalEvaluasis()->get();
+        if (now()->greaterThanOrEqualTo($this->deadline($evaluasi, $lockedAttempt))) {
+            $answers = $this->storedAnswers($lockedAttempt, $questions);
+        }
+
+        $automaticScore = 0;
+        $hasEssay = false;
+
+        foreach ($questions as $question) {
+            $answer = $answers[$question->getKey()] ?? [];
+            [$isCorrect, $score] = $this->gradeAnswer($question, $answer);
+            $hasEssay = $hasEssay || $question->tipe_soal === SoalEvaluasi::TIPE_ESAI;
+            $automaticScore += $score ?? 0;
+
+            JawabanEvaluasi::query()->updateOrCreate(
+                [
+                    'hasil_evaluasi_id' => $lockedAttempt->getKey(),
+                    'soal_evaluasi_id' => $question->getKey(),
+                ],
+                [
+                    'jawaban_siswa' => $answer,
+                    'ragu_ragu' => $uncertainQuestions[$question->getKey()] ?? false,
+                    'is_benar' => $isCorrect,
+                    'skor_diperoleh' => $score,
+                ],
+            );
+        }
+
+        $lockedAttempt->update([
+            'waktu_selesai' => now(),
+            'skor_otomatis' => $automaticScore,
+            'skor_esai' => 0,
+            'total_skor' => $automaticScore,
+            'status' => $hasEssay ? 'perlu_koreksi' : 'selesai',
+            'dikirim_karena_pindah_tab' => $tabSwitchAutoSubmission,
+        ]);
     }
 
     /**

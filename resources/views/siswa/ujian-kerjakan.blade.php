@@ -30,9 +30,6 @@
             </div>
         @endif
 
-        @if ($autoSubmit)
-            <p class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" role="alert">Batas perpindahan tab terlampaui. Jawaban akan dikirim otomatis.</p>
-        @endif
         <p class="hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200" role="status" data-exam-tab-warning>Perpindahan tab tercatat. Ujian akan dikirim otomatis jika batas terlampaui.</p>
 
         <form
@@ -43,13 +40,12 @@
             data-deadline="{{ $deadlineTimestamp }}"
             data-autosave-url="{{ route('siswa.ujian.autosave', $evaluasi) }}"
             data-tab-switch-url="{{ route('siswa.ujian.tab-switch', $evaluasi) }}"
-            data-auto-submit="{{ $autoSubmit ? 'true' : 'false' }}"
         >
             @csrf
 
             <div class="flex flex-col gap-4">
                 @foreach ($questions as $question)
-                    <article id="soal-{{ $question['id'] }}" class="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+                    <article id="soal-{{ $question['id'] }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6" data-question-panel="{{ $question['id'] }}" @if (! $loop->first) hidden @endif>
                         @php
                             $oldAnswer = old('jawaban.'.$question['id'], $question['jawaban']);
                             $answerValues = is_array($oldAnswer)
@@ -96,6 +92,17 @@
                                 </label>
                             @endif
                         </div>
+                        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
+                            <input type="hidden" name="ragu_ragu[{{ $question['id'] }}]" value="{{ $question['ragu_ragu'] ? '1' : '0' }}" data-exam-uncertain-value="{{ $question['id'] }}">
+                            <button class="rounded-lg border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-50 dark:border-amber-800 dark:text-amber-200 dark:hover:bg-amber-950" type="button" data-exam-uncertain="{{ $question['id'] }}" aria-pressed="{{ $question['ragu_ragu'] ? 'true' : 'false' }}">
+                                {{ $question['ragu_ragu'] ? 'Ragu-ragu ✓' : 'Tandai ragu-ragu' }}
+                            </button>
+                            <span class="text-sm text-slate-500 dark:text-slate-400">Soal {{ $loop->iteration }} dari {{ $loop->count }}</span>
+                        </div>
+                        <div class="mt-4 flex justify-between gap-3">
+                            <button class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200" type="button" data-question-previous @if ($loop->first) disabled @endif>Sebelumnya</button>
+                            <button class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40" type="button" data-question-next @if ($loop->last) disabled @endif>Berikutnya</button>
+                        </div>
                     </article>
                 @endforeach
 
@@ -113,17 +120,20 @@
                     <h2 class="font-bold text-slate-900 dark:text-slate-100">Navigasi Soal</h2>
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tandai soal yang sudah dijawab.</p>
                 </div>
-                <div class="grid grid-cols-5 gap-2 sm:grid-cols-8 xl:grid-cols-4">
+                <div class="grid grid-cols-5 gap-2 sm:grid-cols-8 xl:grid-cols-4" aria-label="Pilih soal">
                     @foreach ($questions as $question)
-                        <a
+                        <button
                             class="grid size-10 place-items-center rounded-lg border border-slate-200 bg-white text-sm font-bold text-slate-600 transition hover:border-blue-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
-                            href="#soal-{{ $question['id'] }}"
+                            type="button"
                             data-question-number="{{ $question['id'] }}"
-                        >{{ $loop->iteration }}</a>
+                            aria-label="Buka soal {{ $loop->iteration }}"
+                            aria-current="{{ $loop->first ? 'step' : 'false' }}"
+                        >{{ $loop->iteration }}</button>
                     @endforeach
                 </div>
                 <div class="flex flex-col gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
                     <span><i class="mr-1 inline-block size-2 rounded-full bg-blue-600"></i>Sudah dijawab</span>
+                    <span><i class="mr-1 inline-block size-2 rounded-full bg-amber-500"></i>Ragu-ragu</span>
                     <span><i class="mr-1 inline-block size-2 rounded-full bg-slate-300 dark:bg-slate-600"></i>Belum dijawab</span>
                 </div>
                 <p class="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:bg-amber-950 dark:text-amber-200">Jangan tutup halaman sebelum jawaban terkirim. Ujian akan dikumpulkan otomatis saat waktu habis.</p>

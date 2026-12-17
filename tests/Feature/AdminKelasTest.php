@@ -47,6 +47,18 @@ class AdminKelasTest extends TestCase
             ->assertSee('aria-current="page"', false);
     }
 
+    public function test_master_data_success_message_is_rendered_once(): void
+    {
+        $admin = User::factory()->withRole('admin')->create();
+
+        $response = $this->actingAs($admin)
+            ->withSession(['status' => 'Data berhasil ditambahkan.'])
+            ->get(route('admin.master-data', ['tab' => 'siswa']))
+            ->assertOk();
+
+        $this->assertSame(1, substr_count($response->getContent(), 'Data berhasil ditambahkan.'));
+    }
+
     public function test_master_data_sorts_records_using_the_selected_whitelisted_column(): void
     {
         $admin = User::factory()->withRole('admin')->create();

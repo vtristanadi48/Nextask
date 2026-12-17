@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'hasil_evaluasi_id',
     'soal_evaluasi_id',
     'jawaban_siswa',
+    'ragu_ragu',
     'is_benar',
     'skor_diperoleh',
     'catatan_koreksi',
@@ -20,6 +21,7 @@ class JawabanEvaluasi extends Model
     {
         return [
             'jawaban_siswa' => 'array',
+            'ragu_ragu' => 'boolean',
             'is_benar' => 'boolean',
             'skor_diperoleh' => 'integer',
         ];

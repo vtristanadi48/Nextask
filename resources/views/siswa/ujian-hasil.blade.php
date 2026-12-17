@@ -15,6 +15,9 @@
             @else
                 <p class="mt-3 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">Jawaban ujian berhasil dikumpulkan.</p>
             @endif
+            @if ($autoSubmittedForTabSwitch)
+                <p class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" role="status">Ujian dikumpulkan otomatis karena batas perpindahan tab terlampaui. Jawaban yang belum tersimpan dihitung sebagai tidak dijawab.</p>
+            @endif
             @if ($showScore)
                 <div class="mt-4 grid gap-3 sm:grid-cols-3">
                     <article class="rounded-xl border border-blue-100 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">

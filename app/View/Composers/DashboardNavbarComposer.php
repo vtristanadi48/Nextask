@@ -178,12 +178,9 @@ class DashboardNavbarComposer
                     return $this->notification(
                         'Pengumpulan tugas baru',
                         $studentName.' mengumpulkan '.($task?->judul ?? 'tugas'),
-                        route('guru.konten-mengajar', [
-                            'tab' => 'cek-tugas',
-                            'kelas_id' => $task?->kelas_id,
-                            'mata_pelajaran_id' => $task?->mata_pelajaran_id,
-                            'tugas_id' => $task?->getKey(),
-                        ]),
+                        $task === null
+                            ? route('guru.konten-mengajar', ['tab' => 'tugas'])
+                            : route('guru.konten-mengajar.tugas.show', ['tugasPelajaran' => $task]),
                         $submission->waktu_kumpul ?? $submission->created_at,
                         $lastReadAt,
                     );

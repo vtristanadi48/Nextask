@@ -133,7 +133,10 @@ class DashboardFeaturesTest extends TestCase
             ->assertSee('Pengumpulan tugas terbaru')
             ->assertSee('Tugas yang perlu dinilai')
             ->assertSee('Siswa Pengumpul')
-            ->assertSee('Periksa');
+            ->assertSee('Detail Tugas')
+            ->assertSee(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]));
     }
 
     public function test_system_notifications_are_scoped_by_role_and_can_be_marked_read(): void
@@ -178,6 +181,9 @@ class DashboardFeaturesTest extends TestCase
             ->get(route('guru.dashboard'))
             ->assertOk()
             ->assertSee('Pengumpulan tugas baru')
+            ->assertSee(route('guru.konten-mengajar.tugas.show', [
+                'tugasPelajaran' => $task,
+            ]))
             ->assertDontSee('Tiket bantuan baru');
 
         $this->actingAs($student)

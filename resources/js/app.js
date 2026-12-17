@@ -478,6 +478,17 @@ if (dashboardDropdowns.length > 0) {
     });
 }
 
+document.querySelectorAll('[data-disable-on-submit]').forEach((form) => {
+    form.addEventListener('submit', () => {
+        const submitButton = form.querySelector('button[type="submit"]');
+
+        if (submitButton instanceof HTMLButtonElement) {
+            submitButton.disabled = true;
+            submitButton.textContent = 'Memverifikasi...';
+        }
+    });
+});
+
 const examForm = document.querySelector('[data-exam-form]');
 
 if (examForm instanceof HTMLFormElement) {
@@ -490,6 +501,9 @@ if (examForm instanceof HTMLFormElement) {
     let saveAgain = false;
     let autoSubmissionPending = false;
     let submitting = false;
+    const questionPanels = Array.from(examForm.querySelectorAll('[data-question-panel]'));
+    const questionNumbers = Array.from(examForm.querySelectorAll('[data-question-number]'));
+    let activeQuestionIndex = 0;
 
     const setSaveStatus = (message, isError = false) => {
         if (!(saveStatus instanceof HTMLElement)) {
@@ -502,11 +516,7 @@ if (examForm instanceof HTMLFormElement) {
     };
 
     const updateQuestionStates = () => {
-        examForm.querySelectorAll('[data-question-number]').forEach((link) => {
-            if (!(link instanceof HTMLAnchorElement)) {
-                return;
-            }
-
+        questionNumbers.forEach((link) => {
             const questionId = link.dataset.questionNumber;
             const answers = examForm.querySelectorAll(`[data-exam-answer="${questionId}"]`);
             const hasAnswer = Array.from(answers).some((answer) => {
@@ -523,18 +533,42 @@ if (examForm instanceof HTMLFormElement) {
                     : false;
             });
 
-            link.classList.toggle('border-blue-700', hasAnswer);
-            link.classList.toggle('bg-blue-700', hasAnswer);
-            link.classList.toggle('text-white', hasAnswer);
-            link.classList.toggle('dark:border-blue-500', hasAnswer);
-            link.classList.toggle('dark:bg-blue-700', hasAnswer);
-            link.classList.toggle('border-slate-200', !hasAnswer);
-            link.classList.toggle('bg-white', !hasAnswer);
-            link.classList.toggle('text-slate-600', !hasAnswer);
-            link.classList.toggle('dark:border-slate-700', !hasAnswer);
-            link.classList.toggle('dark:bg-slate-950', !hasAnswer);
-            link.classList.toggle('dark:text-slate-300', !hasAnswer);
+            const uncertain = examForm.querySelector(`[data-exam-uncertain-value="${questionId}"]`)?.value === '1';
+            const isCurrent = link.getAttribute('aria-current') === 'step';
+            link.classList.toggle('border-blue-700', hasAnswer && !uncertain);
+            link.classList.toggle('bg-blue-700', hasAnswer && !uncertain);
+            link.classList.toggle('text-white', (hasAnswer && !uncertain) || uncertain);
+            link.classList.toggle('dark:border-blue-500', hasAnswer && !uncertain);
+            link.classList.toggle('dark:bg-blue-700', hasAnswer && !uncertain);
+            link.classList.toggle('border-amber-500', uncertain);
+            link.classList.toggle('bg-amber-500', uncertain);
+            link.classList.toggle('dark:border-amber-400', uncertain);
+            link.classList.toggle('dark:bg-amber-600', uncertain);
+            link.classList.toggle('ring-2', isCurrent);
+            link.classList.toggle('ring-blue-300', isCurrent);
+            link.classList.toggle('border-slate-200', !hasAnswer && !uncertain);
+            link.classList.toggle('bg-white', !hasAnswer && !uncertain);
+            link.classList.toggle('text-slate-600', !hasAnswer && !uncertain);
+            link.classList.toggle('dark:border-slate-700', !hasAnswer && !uncertain);
+            link.classList.toggle('dark:bg-slate-950', !hasAnswer && !uncertain);
+            link.classList.toggle('dark:text-slate-300', !hasAnswer && !uncertain);
         });
+    };
+
+    const showQuestion = (index) => {
+        activeQuestionIndex = Math.max(0, Math.min(index, questionPanels.length - 1));
+
+        questionPanels.forEach((panel, panelIndex) => {
+            panel.hidden = panelIndex !== activeQuestionIndex;
+        });
+        questionNumbers.forEach((button, buttonIndex) => {
+            button.setAttribute('aria-current', buttonIndex === activeQuestionIndex ? 'step' : 'false');
+        });
+
+        const activePanel = questionPanels[activeQuestionIndex];
+        activePanel?.querySelector('[data-question-previous]')?.toggleAttribute('disabled', activeQuestionIndex === 0);
+        activePanel?.querySelector('[data-question-next]')?.toggleAttribute('disabled', activeQuestionIndex === questionPanels.length - 1);
+        updateQuestionStates();
     };
 
     const saveAnswers = async () => {
@@ -640,6 +674,46 @@ if (examForm instanceof HTMLFormElement) {
         }
     });
 
+    examForm.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const questionNumber = target?.closest('[data-question-number]');
+
+        if (questionNumber instanceof HTMLButtonElement) {
+            showQuestion(questionNumbers.indexOf(questionNumber));
+
+            return;
+        }
+
+        const panel = target?.closest('[data-question-panel]');
+        if (!panel) {
+            return;
+        }
+
+        if (target?.closest('[data-question-previous]')) {
+            showQuestion(activeQuestionIndex - 1);
+        } else if (target?.closest('[data-question-next]')) {
+            showQuestion(activeQuestionIndex + 1);
+        } else {
+            const uncertaintyButton = target?.closest('[data-exam-uncertain]');
+            if (!(uncertaintyButton instanceof HTMLButtonElement)) {
+                return;
+            }
+
+            const questionId = uncertaintyButton.dataset.examUncertain;
+            const uncertaintyValue = examForm.querySelector(`[data-exam-uncertain-value="${questionId}"]`);
+            if (!(uncertaintyValue instanceof HTMLInputElement)) {
+                return;
+            }
+
+            const isUncertain = uncertaintyValue.value !== '1';
+            uncertaintyValue.value = isUncertain ? '1' : '0';
+            uncertaintyButton.setAttribute('aria-pressed', isUncertain ? 'true' : 'false');
+            uncertaintyButton.textContent = isUncertain ? 'Ragu-ragu ✓' : 'Tandai ragu-ragu';
+            updateQuestionStates();
+            scheduleSave();
+        }
+    });
+
     examForm.addEventListener('submit', () => {
         submitting = true;
         window.clearTimeout(saveTimeout);
@@ -683,7 +757,9 @@ if (examForm instanceof HTMLFormElement) {
             }
 
             if (result.auto_submit) {
-                await submitAutomatically();
+                submitting = true;
+                setSaveStatus('Ujian dikumpulkan otomatis karena batas perpindahan tab terlampaui.');
+                window.location.assign(result.result_url);
             }
         } catch (error) {
             setSaveStatus('Perpindahan tab tidak dapat dicatat karena koneksi bermasalah.', true);
@@ -691,11 +767,8 @@ if (examForm instanceof HTMLFormElement) {
         }
     });
 
-    updateQuestionStates();
+    showQuestion(0);
     updateTimer();
     window.setInterval(updateTimer, 1000);
 
-    if (examForm.dataset.autoSubmit === 'true') {
-        submitAutomatically();
-    }
 }

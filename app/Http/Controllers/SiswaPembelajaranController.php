@@ -11,6 +11,7 @@ use App\Models\Semester;
 use App\Models\SiswaProfile;
 use App\Models\TugasPelajaran;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -135,7 +136,7 @@ class SiswaPembelajaranController extends Controller
                     ->with([
                         'guruProfile.user',
                         'mataPelajaran',
-                        'hasilEvaluasis' => fn (Builder $query): Builder => $query
+                        'hasilEvaluasis' => fn (HasMany $query): HasMany => $query
                             ->where('siswa_profile_id', $studentProfile?->getKey()),
                     ]),
                 $activeSemester,

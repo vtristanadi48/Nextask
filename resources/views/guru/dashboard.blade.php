@@ -58,7 +58,7 @@
                     <p class="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">Pemantauan kelas</p>
                     <h2 id="guru-recent-submissions" class="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">Pengumpulan tugas terbaru</h2>
                 </div>
-                <a class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ route('guru.konten-mengajar', ['tab' => 'cek-tugas']) }}">Lihat semua</a>
+                <a class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ route('guru.konten-mengajar', ['tab' => 'tugas']) }}">Lihat tugas</a>
             </div>
 
             @if ($recentSubmissions->isEmpty())
@@ -80,12 +80,9 @@
                                 @php
                                     $task = $submission->tugasPelajaran;
                                     $studentName = $submission->siswaProfile?->user?->name ?? 'Siswa';
-                                    $gradeUrl = route('guru.konten-mengajar', [
-                                        'tab' => 'cek-tugas',
-                                        'kelas_id' => $task?->kelas_id,
-                                        'mata_pelajaran_id' => $task?->mata_pelajaran_id,
-                                        'tugas_id' => $task?->getKey(),
-                                    ]);
+                                    $gradeUrl = $task === null
+                                        ? route('guru.konten-mengajar', ['tab' => 'tugas'])
+                                        : route('guru.konten-mengajar.tugas.show', ['tugasPelajaran' => $task]);
                                 @endphp
                                 <tr>
                                     <td class="px-5 py-4 font-medium text-slate-800 dark:text-slate-200">{{ $submission->nama_kelompok ?: $studentName }}</td>
@@ -100,7 +97,7 @@
                                         </span>
                                     </td>
                                     <td class="px-5 py-4 text-right">
-                                        <a class="font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ $gradeUrl }}">Periksa</a>
+                                        <a class="font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ $gradeUrl }}">Detail Tugas</a>
                                     </td>
                                 </tr>
                             @endforeach

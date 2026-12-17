@@ -128,9 +128,11 @@ class ForgotPasswordController extends Controller
         $resetToken = $this->activeToken($email);
 
         if ($resetToken === null || ! Hash::check($validated['otp'], $resetToken->token)) {
-            return back()->withErrors([
-                'otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Minta kode OTP baru.',
-            ]);
+            return back()
+                ->withInput($request->only('otp'))
+                ->withErrors([
+                    'otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Minta kode OTP baru.',
+                ]);
         }
 
         $request->session()->regenerate();

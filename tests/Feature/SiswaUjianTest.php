@@ -32,12 +32,24 @@ class SiswaUjianTest extends TestCase
         [$student, $kelas, $teacherProfile, $subject] = $this->createExamContext();
         $exam = $this->createExam($kelas, $teacherProfile, $subject);
         $question = $this->createQuestion($exam, SoalEvaluasi::TIPE_PILIHAN_GANDA, ['A'], 10);
+        $secondQuestion = $this->createQuestion($exam, SoalEvaluasi::TIPE_PILIHAN_GANDA, ['B'], 10);
+        $secondQuestion->update(['wajib_diisi' => false]);
 
-        $this->actingAs($student->user)
+        $response = $this->actingAs($student->user)
             ->get(route('siswa.ujian.kerjakan', $exam))
-            ->assertOk()
+            ->assertOk();
+
+        $response
             ->assertSee($exam->judul)
-            ->assertSee('Navigasi Soal');
+            ->assertSee('Navigasi Soal')
+            ->assertSee('data-question-panel="'.$question->getKey().'"', false)
+            ->assertSee('data-exam-uncertain="'.$question->getKey().'"', false)
+            ->assertSee('data-question-panel="'.$secondQuestion->getKey().'"', false)
+            ->assertSee('aria-label="Buka soal 2"', false);
+        $this->assertMatchesRegularExpression(
+            sprintf('/<article[^>]*data-question-panel="%d"[^>]*\bhidden\b[^>]*>/', $secondQuestion->getKey()),
+            $response->getContent(),
+        );
 
         $this->post(route('siswa.ujian.submit', $exam), [
             'jawaban' => [$question->getKey() => 'A'],
@@ -131,7 +143,7 @@ class SiswaUjianTest extends TestCase
         $this->assertSame(0, JawabanEvaluasi::query()->count());
     }
 
-    public function test_exceeding_the_tab_switch_limit_requests_automatic_submission(): void
+    public function test_exceeding_the_tab_switch_limit_submits_saved_answers_without_required_answer_validation(): void
     {
         $this->travelTo(now()->setTime(10, 0));
         [$student, $kelas, $teacherProfile, $subject] = $this->createExamContext();
@@ -142,6 +154,12 @@ class SiswaUjianTest extends TestCase
         $this->actingAs($student->user)
             ->get(route('siswa.ujian.kerjakan', $exam))
             ->assertOk();
+        $this->patch(route('siswa.ujian.autosave', $exam), [
+            'ragu_ragu' => [$question->getKey() => '1'],
+        ])->assertOk();
+        $this->get(route('siswa.ujian.kerjakan', $exam))
+            ->assertOk()
+            ->assertSee('aria-pressed="true"', false);
 
         $this->post(route('siswa.ujian.tab-switch', $exam))
             ->assertOk()
@@ -149,13 +167,20 @@ class SiswaUjianTest extends TestCase
         $this->post(route('siswa.ujian.tab-switch', $exam))
             ->assertOk()
             ->assertJsonPath('jumlah_pindah_tab', 2)
-            ->assertJsonPath('auto_submit', true);
+            ->assertJsonPath('auto_submit', true)
+            ->assertJsonPath('result_url', route('siswa.ujian.hasil', $exam));
 
-        $this->post(route('siswa.ujian.submit', $exam), [
-            'jawaban' => [$question->getKey() => 'A'],
-        ])->assertRedirect(route('siswa.ujian.hasil', $exam));
+        $attempt = HasilEvaluasi::query()->sole();
+        $savedAnswer = JawabanEvaluasi::query()->sole();
 
-        $this->assertSame('selesai', HasilEvaluasi::query()->sole()->status);
+        $this->assertSame('selesai', $attempt->status);
+        $this->assertTrue($attempt->dikirim_karena_pindah_tab);
+        $this->assertSame([], $savedAnswer->jawaban_siswa);
+        $this->assertTrue($savedAnswer->ragu_ragu);
+
+        $this->get(route('siswa.ujian.hasil', $exam))
+            ->assertOk()
+            ->assertSee('batas perpindahan tab terlampaui');
     }
 
     public function test_submission_after_the_deadline_uses_only_the_last_saved_answers(): void

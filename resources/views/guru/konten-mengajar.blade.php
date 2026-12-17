@@ -9,12 +9,14 @@
             'tugas' => 'Tugas',
             'tugas-kelompok' => 'Tugas Kelompok',
             'ujian' => 'Ujian',
-            'cek-tugas' => 'Cek Tugas',
         ];
         $filterQuery = array_filter([
             'kelas_id' => $selectedKelasId,
             'mata_pelajaran_id' => $selectedMataPelajaranId,
-            'tugas_id' => $selectedTaskId,
+        ], fn ($value) => $value !== '');
+        $navigationFilterQuery = array_filter([
+            'kelas_id' => $selectedKelasId,
+            'mata_pelajaran_id' => $selectedMataPelajaranId,
         ], fn ($value): bool => $value !== '');
         $contentFormErrorFields = match ($tab) {
             'materi' => ['kelas_id', 'mata_pelajaran_id', 'judul', 'deskripsi', 'file', 'tautan_video'],
@@ -82,42 +84,29 @@
             </section>
         @endif
 
-        <form class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end" method="GET" action="{{ route('guru.konten-mengajar') }}">
+        <form class="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end" method="GET" action="{{ route('guru.konten-mengajar') }}">
             <input type="hidden" name="tab" value="{{ $tab }}">
-            <label class="flex flex-1 flex-col gap-1.5 text-sm font-semibold text-slate-700">
+            <label class="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-semibold text-slate-700">
                 Kelas
-                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="kelas_id">
+                <select class="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="kelas_id">
                     <option value="">Semua kelas ampuan</option>
                     @foreach ($kelasOptions as $kelasOption)
                         <option value="{{ $kelasOption->getKey() }}" @selected((string) $selectedKelasId === (string) $kelasOption->getKey())>{{ $kelasOption->nama_kelas }}</option>
                     @endforeach
                 </select>
             </label>
-            <label class="flex flex-1 flex-col gap-1.5 text-sm font-semibold text-slate-700">
+            <label class="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-semibold text-slate-700">
                 Mata Pelajaran
-                <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="mata_pelajaran_id">
+                <select class="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="mata_pelajaran_id">
                     <option value="">Semua mata pelajaran</option>
                     @foreach ($subjectOptions as $subjectOption)
                         <option value="{{ $subjectOption->getKey() }}" @selected((string) $selectedMataPelajaranId === (string) $subjectOption->getKey())>{{ $subjectOption->nama_mapel }}</option>
                     @endforeach
                 </select>
             </label>
-            @if ($tab === 'cek-tugas')
-                <label class="flex flex-1 flex-col gap-1.5 text-sm font-semibold text-slate-700">
-                    Tugas
-                    <select class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-normal text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" name="tugas_id">
-                        <option value="">Semua tugas</option>
-                        @foreach ($taskOptions as $taskOption)
-                            <option value="{{ $taskOption->getKey() }}" @selected((string) $selectedTaskId === (string) $taskOption->getKey())>
-                                {{ $taskOption->judul }} · {{ $taskOption->jenis === 'kelompok' ? 'Kelompok' : 'Individu' }}
-                            </option>
-                        @endforeach
-                    </select>
-                </label>
-            @endif
-            <div class="flex gap-2">
-                <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit">Terapkan Filter</button>
-                <a class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50" href="{{ route('guru.konten-mengajar', ['tab' => $tab]) }}">Reset</a>
+            <div class="flex shrink-0 gap-2">
+                <button class="whitespace-nowrap rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit">Terapkan Filter</button>
+                <a class="whitespace-nowrap rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50" href="{{ route('guru.konten-mengajar', ['tab' => $tab]) }}">Reset</a>
             </div>
         </form>
 
@@ -125,7 +114,7 @@
             @foreach ($tabs as $tabKey => $label)
                 <a
                     class="shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition {{ $tab === $tabKey ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}"
-                    href="{{ route('guru.konten-mengajar', ['tab' => $tabKey, ...$filterQuery]) }}"
+                    href="{{ route('guru.konten-mengajar', ['tab' => $tabKey, ...$navigationFilterQuery]) }}"
                     @if ($tab === $tabKey) aria-current="page" @endif
                 >{{ $label }}</a>
             @endforeach
@@ -302,46 +291,52 @@
                         @php
                             $taskInstructionHtml = $renderRichText($task->instruksi);
                         @endphp
-                        <article class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-start sm:justify-between">
-                            <div class="flex flex-col gap-2">
-                                <div class="flex flex-wrap gap-2 text-xs font-semibold text-indigo-700">
-                                    <span class="rounded-full bg-indigo-50 px-2.5 py-1">{{ $task->kelas->nama_kelas }}</span>
-                                    <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $task->mataPelajaran->nama_mapel }}</span>
+                        <article class="flex flex-col gap-4 rounded-xl border border-slate-200 p-4">
+                            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                <div class="flex min-w-0 flex-col gap-2">
+                                    <div class="flex flex-wrap gap-2 text-xs font-semibold text-indigo-700">
+                                        <span class="rounded-full bg-indigo-50 px-2.5 py-1">{{ $task->kelas->nama_kelas }}</span>
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $task->mataPelajaran->nama_mapel }}</span>
+                                    </div>
+                                    <h3 class="font-bold text-slate-900">{{ $task->judul }}</h3>
+                                    <div class="task-instruction-content text-sm leading-relaxed text-slate-600 [&_a]:text-blue-700 [&_a]:underline [&_h3]:font-semibold [&_h3]:text-slate-800 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
+                                        {!! $taskInstructionHtml !!}
+                                    </div>
+                                    <p class="text-sm font-semibold text-slate-700">Tenggat: {{ $task->tenggat_waktu->format('d/m/Y H:i') }}</p>
+                                    @if ($isGroupTask)
+                                        <p class="text-sm text-slate-600">Maksimal {{ $task->jumlah_anggota_kelompok }} anggota per kelompok.</p>
+                                    @endif
+                                    <p class="text-sm text-slate-500">{{ $task->jumlah_sudah_mengumpulkan }} siswa mengumpulkan</p>
+                                    @if ($task->file_lampiran)
+                                        <a class="w-fit text-sm font-semibold text-blue-700 hover:underline" href="{{ asset('storage/'.$task->file_lampiran) }}" target="_blank" rel="noopener">Lihat / Unduh Lampiran</a>
+                                    @endif
                                 </div>
-                                <h3 class="font-bold text-slate-900">{{ $task->judul }}</h3>
-                                <div class="task-instruction-content text-sm leading-relaxed text-slate-600 [&_a]:text-blue-700 [&_a]:underline [&_h3]:font-semibold [&_h3]:text-slate-800 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
-                                    {!! $taskInstructionHtml !!}
+                                <div class="flex shrink-0 flex-wrap gap-2">
+                                    <a class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100" href="{{ route('guru.konten-mengajar.tugas.show', ['tugasPelajaran' => $task]) }}">
+                                        Detail Tugas
+                                    </a>
+                                    <button
+                                        class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                        type="button"
+                                        data-edit-content
+                                        data-id="{{ $task->getKey() }}"
+                                        data-edit-title="Edit {{ $isGroupTask ? 'Tugas Kelompok' : 'Tugas Individu' }}"
+                                        data-update-url="{{ route('guru.konten-mengajar.tugas.update', ['tugasPelajaran' => '__record__', ...$filterQuery]) }}"
+                                        data-kelas="{{ $task->kelas_id }}"
+                                        data-mapel="{{ $task->mata_pelajaran_id }}"
+                                        data-judul="{{ $task->judul }}"
+                                        data-rich-text-html="{{ $taskInstructionHtml }}"
+                                        data-tenggat="{{ $task->tenggat_waktu->format('Y-m-d\TH:i') }}"
+                                        data-anggota="{{ $task->jumlah_anggota_kelompok }}"
+                                    >Edit</button>
+                                    <form method="POST" action="{{ route('guru.konten-mengajar.tugas.destroy', ['tugasPelajaran' => $task, ...$filterQuery]) }}" onsubmit="return confirm('Hapus tugas ini beserta semua pengumpulannya?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50" type="submit">Hapus</button>
+                                    </form>
                                 </div>
-                                <p class="text-sm font-semibold text-slate-700">Tenggat: {{ $task->tenggat_waktu->format('d/m/Y H:i') }}</p>
-                                @if ($isGroupTask)
-                                    <p class="text-sm text-slate-600">Maksimal {{ $task->jumlah_anggota_kelompok }} anggota per kelompok.</p>
-                                @endif
-                                <p class="text-sm text-slate-500">{{ $task->jumlah_sudah_mengumpulkan }} siswa mengumpulkan</p>
-                                @if ($task->file_lampiran)
-                                    <a class="w-fit text-sm font-semibold text-blue-700 hover:underline" href="{{ asset('storage/'.$task->file_lampiran) }}" target="_blank" rel="noopener">Lihat / Unduh Lampiran</a>
-                                @endif
                             </div>
-                            <div class="flex shrink-0 gap-2">
-                                <button
-                                    class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                    type="button"
-                                    data-edit-content
-                                    data-id="{{ $task->getKey() }}"
-                                    data-edit-title="Edit {{ $isGroupTask ? 'Tugas Kelompok' : 'Tugas Individu' }}"
-                                    data-update-url="{{ route('guru.konten-mengajar.tugas.update', ['tugasPelajaran' => '__record__', ...$filterQuery]) }}"
-                                    data-kelas="{{ $task->kelas_id }}"
-                                    data-mapel="{{ $task->mata_pelajaran_id }}"
-                                    data-judul="{{ $task->judul }}"
-                                    data-rich-text-html="{{ $taskInstructionHtml }}"
-                                    data-tenggat="{{ $task->tenggat_waktu->format('Y-m-d\TH:i') }}"
-                                    data-anggota="{{ $task->jumlah_anggota_kelompok }}"
-                                >Edit</button>
-                                <form method="POST" action="{{ route('guru.konten-mengajar.tugas.destroy', ['tugasPelajaran' => $task, ...$filterQuery]) }}" onsubmit="return confirm('Hapus tugas ini beserta semua pengumpulannya?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50" type="submit">Hapus</button>
-                                </form>
-                            </div>
+
                         </article>
                     @empty
                         <p class="rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">Belum ada tugas pada kelas dan mata pelajaran ini.</p>
@@ -433,6 +428,7 @@
                         </footer>
                     </form>
                 </dialog>
+
             @endif
         @elseif ($tab === 'ujian')
             @php
@@ -492,7 +488,7 @@
                                     @endif
 
                                     <p class="text-sm text-slate-600">
-                                        {{ $evaluation->waktu_mulai->format('d/m/Y H:i') }} – {{ $evaluation->waktu_selesai->format('d/m/Y H:i') }}
+                                        {{ $evaluation->waktu_mulai->copy()->setTimezone(config('app.local_timezone'))->format('d/m/Y H:i') }} – {{ $evaluation->waktu_selesai->copy()->setTimezone(config('app.local_timezone'))->format('d/m/Y H:i') }}
                                         <span class="mx-1 text-slate-300">·</span>{{ $evaluation->durasi_menit }} menit
                                     </p>
 
@@ -571,124 +567,10 @@
                     @endforelse
                 </div>
             </section>
-        @elseif ($tab === 'cek-tugas')
-            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <header class="flex flex-col gap-2 border-b border-slate-100 p-5 sm:p-6">
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h2 class="text-lg font-bold text-slate-900">Cek &amp; Nilai Tugas</h2>
-                            <p class="mt-1 text-sm text-slate-500">Tinjau jawaban siswa dan simpan skor serta umpan balik.</p>
-                        </div>
-                        <span class="w-fit rounded-xl bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-700">Pengumpulan Tugas</span>
-                    </div>
-                </header>
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[950px] text-left text-sm">
-                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            <tr>
-                                <th class="px-5 py-3">Nama Siswa</th>
-                                <th class="px-4 py-3">NISN</th>
-                                <th class="px-4 py-3">Tugas / Kelompok</th>
-                                <th class="px-4 py-3">Waktu Kumpul</th>
-                                <th class="px-4 py-3">Status</th>
-                                <th class="px-4 py-3">File Jawaban</th>
-                                <th class="px-5 py-3">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @forelse ($submissions as $submission)
-                                <tr>
-                                    <td class="px-5 py-4 font-semibold text-slate-800">
-                                        {{ $submission->siswaProfile->user->name }}
-                                        @if ($submission->tugasPelajaran->jenis === 'kelompok')
-                                            <span class="mt-1 block text-xs font-normal text-slate-500">
-                                                Anggota: {{ $submission->anggota->map(fn ($member) => $member->siswaProfile?->user?->name)->filter()->join(', ') ?: $submission->siswaProfile->user->name }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-4 text-slate-600">{{ $submission->siswaProfile->nisn }}</td>
-                                    <td class="px-4 py-4 text-slate-600">
-                                        <span class="block font-medium text-slate-800">{{ $submission->tugasPelajaran->judul }}</span>
-                                        @if ($submission->tugasPelajaran->jenis === 'kelompok')
-                                            <span class="text-xs text-slate-500">{{ $submission->nama_kelompok ?: 'Nama kelompok belum diisi' }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-4 text-slate-600">{{ $submission->waktu_kumpul?->format('d/m/Y H:i') ?? '—' }}</td>
-                                    <td class="px-4 py-4">
-                                        <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $submission->status === 'dinilai' ? 'bg-emerald-50 text-emerald-700' : ($submission->status === 'dikumpulkan' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600') }}">
-                                            {{ $submission->status === 'dinilai' ? 'Sudah Dinilai' : ($submission->status === 'dikumpulkan' ? 'Sudah Mengumpulkan' : 'Belum Mengumpulkan') }}
-                                        </span>
-                                        @if ($submission->nilai !== null)
-                                            <span class="ml-1 text-xs font-semibold text-slate-600">{{ $submission->nilai }}/100</span>
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-4">
-                                        @if ($submission->file_jawaban)
-                                            <a class="font-semibold text-blue-700 hover:underline" href="{{ asset('storage/'.$submission->file_jawaban) }}" target="_blank" rel="noopener">Lihat Jawaban</a>
-                                        @else
-                                            <span class="text-slate-400">Tidak ada file</span>
-                                        @endif
-                                        @if ($submission->catatan_siswa)
-                                            <p class="mt-1 max-w-xs text-xs text-slate-500">{{ $submission->catatan_siswa }}</p>
-                                        @endif
-                                    </td>
-                                    <td class="px-5 py-4">
-                                        @if ($submission->status !== 'belum_mengumpulkan')
-                                            <button
-                                                class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800"
-                                                type="button"
-                                                data-open-grade
-                                                data-url="{{ route('guru.konten-mengajar.pengumpulan.grade', ['pengumpulanTugas' => $submission, ...$filterQuery]) }}"
-                                                data-nilai="{{ $submission->nilai }}"
-                                                data-feedback="{{ $submission->feedback_guru }}"
-                                            >{{ $submission->status === 'dinilai' ? 'Ubah Nilai' : 'Beri Nilai' }}</button>
-                                        @else
-                                            <span class="text-xs text-slate-400">Belum ada jawaban</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td class="px-5 py-10 text-center text-slate-500" colspan="7">Belum ada pengumpulan untuk filter kelas, mata pelajaran, dan tugas ini.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                @if ($submissions)
-                    <div class="border-t border-slate-100 p-4">{{ $submissions->links() }}</div>
-                @endif
-            </section>
-
-            @if ($assignments->isNotEmpty())
-                <dialog class="w-[min(34rem,calc(100%-2rem))] rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/40" data-grade-dialog>
-                    <form class="flex flex-col gap-4 p-5 sm:p-6" method="POST" action="#" data-grade-form>
-                        @csrf
-                        @method('PATCH')
-                        <header class="flex items-start justify-between gap-4">
-                            <div>
-                                <h2 class="text-lg font-bold text-slate-900">Beri Nilai</h2>
-                                <p class="mt-1 text-sm text-slate-500">Masukkan skor dari 0 sampai 100 dan umpan balik untuk siswa.</p>
-                            </div>
-                            <button class="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" type="button" data-close-grade aria-label="Tutup">×</button>
-                        </header>
-                        <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Nilai (0–100)
-                            <input class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" type="number" name="nilai" min="0" max="100" required>
-                        </label>
-                        <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">Catatan / Feedback Guru
-                            <textarea class="rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" name="feedback_guru" rows="4"></textarea>
-                        </label>
-                        <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                            <button class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700" type="button" data-close-grade>Batal</button>
-                            <button class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" type="submit">Simpan Nilai</button>
-                        </footer>
-                    </form>
-                </dialog>
-            @endif
         @endif
     </section>
 
-    @if (in_array($tab, ['materi', 'tugas', 'tugas-kelompok', 'cek-tugas'], true) && $assignments->isNotEmpty())
+    @if (in_array($tab, ['materi', 'tugas', 'tugas-kelompok'], true) && $assignments->isNotEmpty())
         <script>
             (() => {
                 const contentDialog = document.querySelector('[data-content-dialog]');
@@ -908,21 +790,6 @@
                     });
                 }
 
-                const gradeDialog = document.querySelector('[data-grade-dialog]');
-                const gradeForm = gradeDialog?.querySelector('[data-grade-form]');
-                if (gradeDialog && gradeForm) {
-                    document.querySelectorAll('[data-open-grade]').forEach((button) => {
-                        button.addEventListener('click', () => {
-                            gradeForm.action = button.dataset.url;
-                            gradeForm.elements.namedItem('nilai').value = button.dataset.nilai || '';
-                            gradeForm.elements.namedItem('feedback_guru').value = button.dataset.feedback || '';
-                            gradeDialog.showModal();
-                        });
-                    });
-                    gradeDialog.querySelectorAll('[data-close-grade]').forEach((button) => {
-                        button.addEventListener('click', () => gradeDialog.close());
-                    });
-                }
             })();
         </script>
     @endif

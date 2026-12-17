@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Evaluasi;
 use App\Models\GuruKelasMapel;
 use App\Models\GuruProfile;
 use App\Models\Jurusan;
@@ -97,6 +98,38 @@ class SiswaPembelajaranTest extends TestCase
             ->assertDontSee('Materi kelas lain')
             ->assertDontSee('Quiz')
             ->assertSee('Matematika');
+    }
+
+    public function test_student_can_open_exam_tab_when_a_published_exam_exists(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $student = $this->createStudent($kelas, '1234567890', 'Siswa');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        Evaluasi::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'kategori' => 'ujian',
+            'judul' => 'Ujian Matematika',
+            'deskripsi' => 'Ujian semester.',
+            'waktu_mulai' => now()->subMinutes(5),
+            'waktu_selesai' => now()->addHour(),
+            'durasi_menit' => 30,
+            'status_publikasi' => 'terbit',
+            'tampilkan_nilai' => true,
+            'tampilkan_pembahasan' => true,
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('siswa.pembelajaran', ['tab' => 'ujian']))
+            ->assertOk()
+            ->assertSee('Ujian Matematika')
+            ->assertSee('Kerjakan Sekarang');
     }
 
     public function test_only_students_can_open_the_learning_page(): void

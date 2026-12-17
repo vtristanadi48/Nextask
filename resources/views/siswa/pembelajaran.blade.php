@@ -275,6 +275,8 @@
                             $isNotStarted = now()->lessThan($evaluation->waktu_mulai);
                             $isScheduleEnded = now()->greaterThan($evaluation->waktu_selesai);
                             $canStart = ! $isNotStarted && ! $isScheduleEnded;
+                            $localStart = $evaluation->waktu_mulai->copy()->setTimezone(config('app.local_timezone'));
+                            $localEnd = $evaluation->waktu_selesai->copy()->setTimezone(config('app.local_timezone'));
                         @endphp
                         <article class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -291,7 +293,7 @@
                                     <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Sedang Berlangsung</span>
                                 @endif
                             </div>
-                            <p class="text-sm text-slate-600 dark:text-slate-300">Jadwal: {{ $evaluation->waktu_mulai->format('d/m/Y H:i') }} – {{ $evaluation->waktu_selesai->format('d/m/Y H:i') }} · Durasi {{ $evaluation->durasi_menit }} menit</p>
+                            <p class="text-sm text-slate-600 dark:text-slate-300">Jadwal: {{ $localStart->format('d/m/Y H:i') }} – {{ $localEnd->format('d/m/Y H:i') }} · Durasi {{ $evaluation->durasi_menit }} menit</p>
                             @if ($isAttemptComplete)
                                 <a class="w-fit rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-slate-800" href="{{ route('siswa.ujian.hasil', $evaluation) }}">Lihat Hasil</a>
                             @elseif ($canStart || ($attempt && $attempt->status === 'sedang_dikerjakan'))
