@@ -21,19 +21,19 @@ class Semester extends Model
 {
     public static function activateNextIfCurrentPeriodEnded(): void
     {
-        $today = Carbon::today();
+        $today = Carbon::today(config('app.local_timezone'))->toDateString();
         $activeSemester = self::query()
             ->where('is_active', true)
             ->first();
 
-        if ($activeSemester === null || ! $activeSemester->tanggal_selesai->lt($today)) {
+        if ($activeSemester === null || $activeSemester->tanggal_selesai->toDateString() >= $today) {
             return;
         }
 
         $nextSemester = self::query()
             ->whereDate('tanggal_mulai', '<=', $today)
             ->whereDate('tanggal_selesai', '>=', $today)
-            ->whereDate('tanggal_mulai', '>', $activeSemester->tanggal_mulai)
+            ->whereDate('tanggal_mulai', '>', $activeSemester->tanggal_mulai->toDateString())
             ->orderBy('tanggal_mulai')
             ->orderBy('id')
             ->first();
@@ -120,9 +120,9 @@ class Semester extends Model
                     return 0;
                 }
 
-                $today = Carbon::today();
-                $start = $this->tanggal_mulai->copy()->startOfDay();
-                $end = $this->tanggal_selesai->copy()->startOfDay();
+                $today = $this->localToday();
+                $start = $this->localDate('tanggal_mulai');
+                $end = $this->localDate('tanggal_selesai');
 
                 if ($today->lt($start)) {
                     return 0;
@@ -145,8 +145,8 @@ class Semester extends Model
                     return 0;
                 }
 
-                $today = Carbon::today();
-                $end = $this->tanggal_selesai->copy()->startOfDay();
+                $today = $this->localToday();
+                $end = $this->localDate('tanggal_selesai');
 
                 if ($today->gt($end)) {
                     return 0;
@@ -172,9 +172,9 @@ class Semester extends Model
                     return 'Periode belum diatur';
                 }
 
-                $today = Carbon::today();
-                $start = $this->tanggal_mulai->copy()->startOfDay();
-                $end = $this->tanggal_selesai->copy()->startOfDay();
+                $today = $this->localToday();
+                $start = $this->localDate('tanggal_mulai');
+                $end = $this->localDate('tanggal_selesai');
 
                 if ($today->lt($start)) {
                     $daysUntilStart = (int) $today->diffInDays($start);
@@ -189,5 +189,18 @@ class Semester extends Model
                 return 'Sedang Berjalan';
             },
         );
+    }
+
+    private function localToday(): Carbon
+    {
+        return Carbon::today(config('app.local_timezone'));
+    }
+
+    private function localDate(string $attribute): Carbon
+    {
+        return Carbon::parse(
+            $this->{$attribute}->toDateString(),
+            config('app.local_timezone'),
+        )->startOfDay();
     }
 }

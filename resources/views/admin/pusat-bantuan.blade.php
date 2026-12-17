@@ -74,7 +74,7 @@
                                     <span class="rounded-full {{ $token->role_pengirim === 'guru' ? 'bg-violet-50 text-violet-700' : 'bg-emerald-50 text-emerald-700' }} px-2 py-1 font-semibold">
                                         {{ ucfirst($token->role_pengirim) }}
                                     </span>
-                                    <time datetime="{{ $token->created_at->toIso8601String() }}">{{ $token->created_at->format('d M Y, H:i') }}</time>
+                                    <time datetime="{{ $token->created_at->toIso8601String() }}">{{ $token->created_at->copy()->setTimezone(config('app.local_timezone'))->format('d M Y, H:i') }}</time>
                                 </div>
                             </a>
                         @empty

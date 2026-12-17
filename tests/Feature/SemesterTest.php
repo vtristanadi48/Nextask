@@ -62,4 +62,17 @@ class SemesterTest extends TestCase
         $this->assertSame(0, $semester->persentase_progress);
         $this->assertSame('Sedang Berjalan', $semester->status_waktu);
     }
+
+    public function test_period_status_uses_local_date_when_utc_date_is_still_the_previous_day(): void
+    {
+        $this->travelTo('2026-07-09 18:00:00');
+        $semester = new Semester([
+            'tanggal_mulai' => '2026-07-10',
+            'tanggal_selesai' => '2026-07-20',
+        ]);
+
+        $this->assertSame('Sedang Berjalan', $semester->status_waktu);
+        $this->assertSame(0, $semester->hari_berjalan);
+        $this->assertSame(10, $semester->sisa_hari);
+    }
 }

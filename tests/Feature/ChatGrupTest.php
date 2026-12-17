@@ -295,6 +295,7 @@ class ChatGrupTest extends TestCase
 
     public function test_chat_history_is_rendered_from_oldest_to_newest(): void
     {
+        $this->travelTo('2026-12-17 09:00:00');
         $this->withoutVite();
         $guru = User::factory()->withRole('guru')->create();
         $siswa = User::factory()->withRole('siswa')->create();
@@ -326,6 +327,10 @@ class ChatGrupTest extends TestCase
         $this->assertSame(
             ['Pesan pertama', 'Pesan kedua', 'Balasan siswa'],
             array_column($response->viewData('initialPesans'), 'pesan'),
+        );
+        $this->assertSame(
+            ['16:00', '16:00', '16:00'],
+            array_column($response->viewData('initialPesans'), 'created_at'),
         );
     }
 }

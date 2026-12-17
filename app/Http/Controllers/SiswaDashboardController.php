@@ -60,7 +60,7 @@ class SiswaDashboardController extends Controller
         $todayScheduleCount = $studentProfile?->kelas_id !== null
             ? JadwalPelajaran::query()
                 ->where('kelas_id', $studentProfile->kelas_id)
-                ->where('hari', $dayNames[now()->dayOfWeekIso])
+                ->where('hari', $dayNames[now(config('app.local_timezone'))->dayOfWeekIso])
                 ->count()
             : 0;
 

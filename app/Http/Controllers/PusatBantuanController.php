@@ -145,7 +145,7 @@ class PusatBantuanController extends Controller
                 return ['token' => $activeToken, 'created' => false];
             }
 
-            $year = now()->format('Y');
+            $year = now(config('app.local_timezone'))->format('Y');
             $token = BantuanToken::query()->create([
                 'kode_token' => 'TKN-'.$year.'-PENDING-'.Str::uuid(),
                 'user_id' => $lockedUser->getKey(),

@@ -296,7 +296,7 @@
                                     <div class="task-instruction-content text-sm leading-relaxed text-slate-600 [&_a]:text-blue-700 [&_a]:underline [&_h3]:font-semibold [&_h3]:text-slate-800 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
                                         {!! $taskInstructionHtml !!}
                                     </div>
-                                    <p class="text-sm font-semibold text-slate-700">Tenggat: {{ $task->tenggat_waktu->format('d/m/Y H:i') }}</p>
+                                    <p class="text-sm font-semibold text-slate-700">Tenggat: {{ $task->deadlineInLocalTimezone()->format('d/m/Y H:i') }}</p>
                                     @if ($isGroupTask)
                                         <p class="text-sm text-slate-600">Maksimal {{ $task->jumlah_anggota_kelompok }} anggota per kelompok.</p>
                                     @endif
@@ -321,7 +321,7 @@
                                         data-judul="{{ $task->judul }}"
                                         data-instruksi="{{ $task->instruksi }}"
                                         data-rich-text-html="{{ $taskInstructionHtml }}"
-                                        data-tenggat="{{ $task->tenggat_waktu->format('Y-m-d\TH:i') }}"
+                                        data-tenggat="{{ $task->deadlineInLocalTimezone()->format('Y-m-d\TH:i') }}"
                                         data-anggota="{{ $task->jumlah_anggota_kelompok }}"
                                     >Edit</button>
                                     <form method="POST" action="{{ route('guru.konten-mengajar.tugas.destroy', ['tugasPelajaran' => $task, ...$filterQuery]) }}" onsubmit="return confirm('Hapus tugas ini beserta semua pengumpulannya?')">

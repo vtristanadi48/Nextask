@@ -34,7 +34,7 @@ class DashboardFeaturesTest extends TestCase
 
     public function test_student_dashboard_uses_the_nearest_unsubmitted_task_and_real_statistics(): void
     {
-        $this->travelTo('2026-12-15 10:00:00');
+        $this->travelTo('2026-12-17 18:00:00');
         $kelas = $this->createClass('X RPL 1');
         $otherClass = $this->createClass('X RPL 2');
         [$guru, $guruProfile, $subject] = $this->createTeacherAndSubject();
@@ -100,13 +100,22 @@ class DashboardFeaturesTest extends TestCase
 
     public function test_teacher_dashboard_shows_owned_class_task_and_recent_submission_statistics(): void
     {
-        $this->travelTo('2026-12-15 10:00:00');
+        $this->travelTo('2026-12-17 18:00:00');
         $kelas = $this->createClass('XI RPL 1');
         [$teacher, $guruProfile, $subject] = $this->createTeacherAndSubject();
         GuruKelasMapel::query()->create([
             'guru_profile_id' => $guruProfile->getKey(),
             'kelas_id' => $kelas->getKey(),
             'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        JadwalPelajaran::query()->create([
+            'kelas_id' => $kelas->getKey(),
+            'hari' => $this->todayName(),
+            'sesi_ke' => 1,
+            'jam_mulai' => '08:00:00',
+            'jam_selesai' => '08:45:00',
+            'mata_pelajaran_id' => $subject->getKey(),
+            'guru_profile_id' => $guruProfile->getKey(),
         ]);
         [$student, $studentProfile] = $this->createStudent($kelas, 'Siswa Pengumpul');
         $task = $this->createTask($guruProfile, $kelas, $subject, 'Tugas yang perlu dinilai', now()->addDay());
@@ -120,6 +129,7 @@ class DashboardFeaturesTest extends TestCase
         $response = $this->actingAs($teacher)->get(route('guru.dashboard'));
 
         $response->assertOk()
+            ->assertViewHas('todaySchedule', fn (JadwalPelajaran $schedule): bool => $schedule->hari === $this->todayName())
             ->assertViewHas('totalClassCount', 1)
             ->assertViewHas('activeTaskCount', 1)
             ->assertViewHas('pendingGradingCount', 1)
@@ -341,6 +351,6 @@ class DashboardFeaturesTest extends TestCase
             5 => 'Jumat',
             6 => 'Sabtu',
             7 => 'Minggu',
-        ][now()->dayOfWeekIso];
+        ][now(config('app.local_timezone'))->dayOfWeekIso];
     }
 }

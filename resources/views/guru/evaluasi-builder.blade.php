@@ -957,7 +957,7 @@
                                                 @endif
                                             </div>
                                             <p class="text-xs text-slate-500 dark:text-slate-400">
-                                                Selesai: {{ $attempt->waktu_selesai?->format('d/m/Y H:i') ?? 'Belum selesai' }}
+                                                Selesai: {{ $attempt->waktu_selesai?->copy()->setTimezone(config('app.local_timezone'))->format('d/m/Y H:i') ?? 'Belum selesai' }}
                                                 · Skor Otomatis: <strong class="text-slate-700 dark:text-slate-200">{{ $attempt->skor_otomatis }}</strong>
                                                 · Skor Esai: <strong class="text-slate-700 dark:text-slate-200">{{ $attempt->skor_esai }}</strong>
                                             </p>

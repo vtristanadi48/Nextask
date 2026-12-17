@@ -608,8 +608,62 @@ class GuruKontenMengajarTest extends TestCase
 
     }
 
+    public function test_local_task_deadline_is_enforced_immediately_and_late_work_is_marked_for_the_teacher(): void
+    {
+        $this->travelTo('2026-12-17 09:31:00');
+        [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
+        $student = User::factory()->withRole('siswa')->create();
+        SiswaProfile::query()->create([
+            'user_id' => $student->getKey(),
+            'nisn' => '1234567890',
+            'kelas_id' => $kelas->getKey(),
+        ]);
+
+        $this->actingAs($teacher)
+            ->post(route('guru.konten-mengajar.tugas.store', ['jenis' => 'individu']), [
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'judul' => 'Tenggat lokal',
+                'instruksi' => 'Kumpulkan jawaban.',
+                'tenggat_waktu' => '2026-12-17T16:00',
+                'jumlah_anggota_kelompok' => '',
+            ])
+            ->assertRedirect();
+
+        $task = TugasPelajaran::query()->sole();
+        $this->assertDatabaseHas('tugas_pelajarans', [
+            'id' => $task->getKey(),
+            'tenggat_waktu' => '2026-12-17 09:00:00',
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('siswa.pembelajaran', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('Terlambat')
+            ->assertSee('Tenggat: 17/12/2026 16:00')
+            ->assertSee('Pengumpulan setelah tenggat akan ditandai terlambat');
+
+        $this->post(route('siswa.pembelajaran.tugas.submit', $task), [
+            'catatan_siswa' => 'Jawaban yang dikumpulkan terlambat.',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('pengumpulan_tugas', [
+            'tugas_pelajaran_id' => $task->getKey(),
+            'siswa_profile_id' => SiswaProfile::query()->where('user_id', $student->getKey())->value('id'),
+            'status' => 'menunggu',
+            'waktu_kumpul' => '2026-12-17 09:31:00',
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.konten-mengajar.tugas.show', $task))
+            ->assertOk()
+            ->assertSee('Terlambat Mengumpulkan')
+            ->assertSee('Menunggu Penilaian');
+    }
+
     public function test_teacher_can_update_task_instruction_and_other_task_fields(): void
     {
+        $this->travelTo('2026-12-15 10:00:00');
         [$teacher, $profile, $kelas, $subject] = $this->createAssignedTeacher();
         $task = TugasPelajaran::query()->create([
             'guru_profile_id' => $profile->getKey(),
@@ -633,7 +687,7 @@ class GuruKontenMengajarTest extends TestCase
                 'mata_pelajaran_id' => $subject->getKey(),
                 'judul' => 'Tugas Setelah Diedit',
                 'instruksi' => $updatedInstruction,
-                'tenggat_waktu' => now()->addDays(2)->format('Y-m-d H:i:s'),
+                'tenggat_waktu' => '2026-12-17T17:00',
                 'jumlah_anggota_kelompok' => '',
             ])
             ->assertRedirect(route('guru.konten-mengajar', [
@@ -646,6 +700,7 @@ class GuruKontenMengajarTest extends TestCase
             'id' => $task->getKey(),
             'judul' => 'Tugas Setelah Diedit',
             'instruksi' => $updatedInstruction,
+            'tenggat_waktu' => '2026-12-17 10:00:00',
         ]);
     }
 

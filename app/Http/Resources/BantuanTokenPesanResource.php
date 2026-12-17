@@ -24,7 +24,7 @@ class BantuanTokenPesanResource extends JsonResource
                 : null,
             'is_admin' => $this->is_admin,
             'nama_pengirim' => $this->user->name,
-            'waktu_formatted' => $this->created_at->format('d M Y, H:i'),
+            'waktu_formatted' => $this->created_at->copy()->setTimezone(config('app.local_timezone'))->format('d M Y, H:i'),
         ];
     }
 }

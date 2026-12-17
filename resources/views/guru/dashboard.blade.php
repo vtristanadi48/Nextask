@@ -20,7 +20,7 @@
                     <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
                         {{ $latestTask->kelas?->nama_kelas ?? 'Kelas' }} ·
                         {{ $latestTask->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }} ·
-                        Tenggat {{ $latestTask->tenggat_waktu->format('d/m/Y H:i') }}
+                        Tenggat {{ $latestTask->deadlineInLocalTimezone()->format('d/m/Y H:i') }}
                     </p>
                 @elseif ($todaySchedule)
                     <h2 class="mt-3 text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -90,7 +90,7 @@
                                         <span class="block font-medium">{{ $task?->judul ?? 'Tugas' }}</span>
                                         <span class="mt-1 block text-xs text-slate-500">{{ $task?->kelas?->nama_kelas ?? 'Kelas' }} · {{ $task?->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }}</span>
                                     </td>
-                                    <td class="px-5 py-4 text-slate-600 dark:text-slate-300">{{ $submission->waktu_kumpul?->format('d/m/Y H:i') ?? '—' }}</td>
+                                    <td class="px-5 py-4 text-slate-600 dark:text-slate-300">{{ $submission->waktu_kumpul?->copy()->setTimezone(config('app.local_timezone'))->format('d/m/Y H:i') ?? '—' }}</td>
                                     <td class="px-5 py-4">
                                         <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $submission->nilai === null ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' }}">
                                             {{ $submission->nilai === null ? 'Belum dinilai' : 'Dinilai' }}

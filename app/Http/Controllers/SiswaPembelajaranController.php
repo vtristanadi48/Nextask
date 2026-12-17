@@ -284,15 +284,6 @@ class SiswaPembelajaranController extends Controller
                             'tugas' => 'Tugas ini sudah dinilai dan tidak dapat diubah.',
                         ]);
                     }
-                    if (
-                        ! in_array($submission?->status, ['dikumpulkan', 'menunggu', 'revisi'], true)
-                        && now()->greaterThan($lockedTask->tenggat_waktu)
-                    ) {
-                        throw ValidationException::withMessages([
-                            'tugas' => 'Tenggat waktu tugas sudah berakhir. Pengumpulan baru tidak dapat dilakukan.',
-                        ]);
-                    }
-
                     $oldFilePath = $submission?->file_jawaban;
                     $submission ??= new PengumpulanTugas([
                         'tugas_pelajaran_id' => $lockedTask->getKey(),
@@ -344,15 +335,6 @@ class SiswaPembelajaranController extends Controller
                         'tugas' => 'Pengumpulan kelompok ini sudah dinilai dan tidak dapat diubah.',
                     ]);
                 }
-                if (
-                    ! in_array($submission?->status, ['dikumpulkan', 'menunggu', 'revisi'], true)
-                    && now()->greaterThan($lockedTask->tenggat_waktu)
-                ) {
-                    throw ValidationException::withMessages([
-                        'tugas' => 'Tenggat waktu tugas sudah berakhir. Pengumpulan baru tidak dapat dilakukan.',
-                    ]);
-                }
-
                 $memberConflict = PengumpulanTugasAnggota::query()
                     ->where('tugas_pelajaran_id', $lockedTask->getKey())
                     ->whereIn('siswa_profile_id', $participantIds)

@@ -53,7 +53,7 @@
             'anggotaCount' => $g->anggota->count(),
             'checklistsTotal' => $g->checklists_count ?? 0,
             'checklistsDone' => $g->checklists_selesai_count ?? 0,
-            'lastTime' => $lastMsg?->created_at?->format('H:i'),
+            'lastTime' => $lastMsg?->created_at?->copy()->setTimezone(config('app.local_timezone'))->format('H:i'),
             'hideUrl' => route('chat.grup.hide', ['grup' => $g->id]),
         ];
     })->values()->all();
@@ -242,7 +242,7 @@
                                 <p class="grup-chat-tugas-mapel">
                                     {{ $tugas->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }} ·
                                     {{ $tugas->kelas?->nama_kelas ?? '-' }} ·
-                                    Deadline {{ optional($tugas->tenggat_waktu)->format('d M Y, H:i') }}
+                                    Deadline {{ $tugas->deadlineInLocalTimezone()->format('d M Y, H:i') }}
                                 </p>
                             </div>
                             <div class="grup-chat-tugas-badges">
@@ -545,7 +545,7 @@
                             @forelse ($tugasTersedia as $tugasItem)
                                 <option value="{{ $tugasItem->id }}">
                                     {{ $tugasItem->judul }} · {{ $tugasItem->nama_mapel ?? '' }}
-                                    (deadline {{ optional($tugasItem->tenggat_waktu)->format('d M Y') }})
+                                    (deadline {{ $tugasItem->deadlineInLocalTimezone()->format('d M Y') }})
                                 </option>
                             @empty
                                 <option value="" disabled>Belum ada tugas aktif</option>

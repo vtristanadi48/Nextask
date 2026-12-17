@@ -120,6 +120,25 @@ class PusatBantuanTest extends TestCase
         $this->assertDatabaseCount('bantuan_token_pesans', 1);
     }
 
+    public function test_support_token_code_uses_local_year_at_utc_year_boundary(): void
+    {
+        $this->travelTo('2026-12-31 17:30:00');
+        $teacher = User::factory()->withRole('guru')->create();
+
+        $this->actingAs($teacher)
+            ->post(route('guru.pusat-bantuan.token.store'), [
+                'kategori' => 'Akun & Login',
+                'subjek' => 'Tidak bisa masuk',
+                'pesan' => 'Saya tidak dapat masuk ke akun.',
+            ])
+            ->assertRedirect(route('guru.pusat-bantuan'));
+
+        $this->assertDatabaseHas('bantuan_tokens', [
+            'kode_token' => 'TKN-2027-0001',
+            'user_id' => $teacher->getKey(),
+        ]);
+    }
+
     public function test_user_cannot_read_or_reply_to_another_users_token(): void
     {
         $owner = User::factory()->withRole('siswa')->create();
@@ -153,6 +172,7 @@ class PusatBantuanTest extends TestCase
 
     public function test_chat_endpoints_return_only_new_messages_and_set_status_from_the_sender(): void
     {
+        $this->travelTo('2026-12-17 09:00:00');
         $admin = User::factory()->withRole('admin')->create();
         $student = User::factory()->withRole('siswa')->create();
         $token = $this->createToken($student);
@@ -171,6 +191,7 @@ class PusatBantuanTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('message.is_admin', true)
             ->assertJsonPath('message.nama_pengirim', $admin->name)
+            ->assertJsonPath('message.waktu_formatted', '17 Dec 2026, 16:00')
             ->assertJsonPath('status_token', 'dibalas');
 
         $adminMessageId = $adminReply->json('message.id');

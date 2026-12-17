@@ -102,7 +102,7 @@
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{{ $material->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }}</span>
-                                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ $material->created_at?->format('d/m/Y H:i') }}</span>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ $material->created_at?->copy()->setTimezone(config('app.local_timezone'))->format('d/m/Y H:i') }}</span>
                                 </div>
                                 <h2 class="mt-3 text-lg font-bold text-slate-900 dark:text-slate-100">{{ $material->judul }}</h2>
                                 <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Guru: {{ $material->guruProfile?->user?->name ?? 'Tidak diketahui' }}</p>
@@ -140,8 +140,10 @@
                             $isGraded = $submission?->status === 'dinilai';
                             $isRevision = $submission?->status === 'revisi';
                             $isLate = ! $isSubmitted && now()->greaterThan($task->tenggat_waktu);
+                            $isLateSubmission = $submission?->waktu_kumpul !== null
+                                && $submission->waktu_kumpul->greaterThan($task->tenggat_waktu);
                             $isLeader = (int) $submission?->siswa_profile_id === (int) $studentProfile->getKey();
-                            $canSubmit = ! $isLate && ! $isGraded && ($submission === null || $isLeader);
+                            $canSubmit = ! $isGraded && ($submission === null || $isLeader);
                             $canEditSubmission = $isSubmitted && ! $isGraded && ($task->jenis !== 'kelompok' || $isLeader);
                             $selectedMembers = $submission?->anggota
                                 ->pluck('siswa_profile_id')
@@ -186,12 +188,15 @@
                                 @else
                                     <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Belum Dikerjakan</span>
                                 @endif
+                                @if ($isLateSubmission)
+                                    <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat Mengumpulkan</span>
+                                @endif
                             </div>
 
                             <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
-                                <span>Tenggat: {{ $task->tenggat_waktu->format('d/m/Y H:i') }}</span>
+                                <span>Tenggat: {{ $task->deadlineInLocalTimezone()->format('d/m/Y H:i') }}</span>
                                 @if (! $isSubmitted && ! $isLate)
-                                    <span>{{ $task->tenggat_waktu->diffForHumans() }}</span>
+                                    <span>{{ $task->deadlineInLocalTimezone()->diffForHumans() }}</span>
                                 @endif
                                 @if ($task->jenis === 'kelompok')
                                     <span>Maks. {{ $task->jumlah_anggota_kelompok }} anggota, termasuk koordinator</span>
@@ -248,6 +253,9 @@
                                         <form class="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-700" method="POST" action="{{ route('siswa.pembelajaran.tugas.submit', $task) }}" enctype="multipart/form-data">
                                             @csrf
                                             <input type="hidden" name="tugas_id" value="{{ $task->getKey() }}">
+                                            @if ($isLate)
+                                                <p class="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200" role="status">Tenggat sudah lewat. Anda masih dapat mengumpulkan tugas, tetapi pengumpulan akan ditandai terlambat.</p>
+                                            @endif
                                             @if ($task->jenis === 'kelompok')
                                                 <label class="flex flex-col gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                                     Nama Kelompok
@@ -275,13 +283,11 @@
                                                 Catatan / Teks Jawaban
                                                 <textarea class="min-h-24 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal dark:border-slate-700 dark:bg-slate-950" name="catatan_siswa" maxlength="10000" placeholder="Tulis jawaban atau catatan untuk guru...">{{ $editStudentNote }}</textarea>
                                             </label>
-                                            <p class="text-xs text-slate-500">Pengumpulan baru harus dikirim sebelum tenggat. Jawaban yang belum dinilai masih dapat diperbarui.</p>
+                                            <p class="text-xs text-slate-500">Jawaban yang belum dinilai masih dapat diperbarui. Pengumpulan setelah tenggat akan ditandai terlambat.</p>
                                             <button class="w-fit rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800" type="submit">{{ $isSubmitted ? 'Simpan Perubahan' : 'Kumpulkan Tugas' }}</button>
                                         </form>
                                     @elseif ($submission && $task->jenis === 'kelompok' && ! $isLeader && ! $isGraded)
                                         <p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">Hanya koordinator kelompok yang dapat mengubah pengumpulan.</p>
-                                    @elseif ($isLate)
-                                        <p class="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">Tenggat sudah berakhir dan belum ada pengumpulan.</p>
                                     @endif
                                 </div>
                             </details>
@@ -440,7 +446,7 @@
                         <article class="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-700 dark:bg-slate-900">
                             <div>
                                 <p class="font-bold text-slate-900 dark:text-slate-100">{{ $evaluation->judul }}</p>
-                                <p class="text-sm text-slate-500 dark:text-slate-400">{{ $evaluation->mataPelajaran?->nama_mapel }} · {{ $attempt->waktu_selesai?->format('d/m/Y H:i') }}</p>
+                                <p class="text-sm text-slate-500 dark:text-slate-400">{{ $evaluation->mataPelajaran?->nama_mapel }} · {{ $attempt->waktu_selesai?->copy()->setTimezone(config('app.local_timezone'))->format('d/m/Y H:i') }}</p>
                             </div>
                             <div class="flex items-center gap-3">
                                 @if ($evaluation->tampilkan_nilai)

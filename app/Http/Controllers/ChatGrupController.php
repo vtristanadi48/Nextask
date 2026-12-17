@@ -412,7 +412,7 @@ class ChatGrupController extends Controller
             'lampiran' => $pesan->lampiran,
             'lampiran_name' => $pesan->lampiran ? basename($pesan->lampiran) : null,
             'lampiran_is_image' => in_array($lampiranExtension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
-            'created_at' => optional($pesan->created_at)->format('H:i'),
+            'created_at' => $pesan->created_at?->copy()->setTimezone(config('app.local_timezone'))->format('H:i'),
         ];
     }
 

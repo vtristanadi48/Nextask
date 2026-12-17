@@ -19,8 +19,8 @@
                         @if ($nextTask)
                             <p>
                                 {{ $nextTask->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }}
-                                · Tenggat {{ $nextTask->tenggat_waktu->format('d/m/Y H:i') }}
-                                ({{ $nextTask->tenggat_waktu->diffForHumans() }})
+                                · Tenggat {{ $nextTask->deadlineInLocalTimezone()->format('d/m/Y H:i') }}
+                                ({{ $nextTask->deadlineInLocalTimezone()->diffForHumans() }})
                             </p>
                             <a
                                 class="student-task-action"

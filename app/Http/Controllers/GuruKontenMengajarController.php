@@ -258,6 +258,7 @@ class GuruKontenMengajarController extends Controller
             ],
         ]);
         $this->assertAssignedClassSubject($guruProfile, (int) $data['kelas_id'], (int) $data['mata_pelajaran_id']);
+        $data['tenggat_waktu'] = Carbon::parse($data['tenggat_waktu'], config('app.local_timezone'))->utc();
         $data['guru_profile_id'] = $guruProfile->getKey();
         $data['jenis'] = $jenis;
         $data['file_lampiran'] = $this->storeFile($request, 'file_lampiran', 'tugas');
@@ -288,6 +289,7 @@ class GuruKontenMengajarController extends Controller
             ],
         ]);
         $this->assertAssignedClassSubject($guruProfile, (int) $data['kelas_id'], (int) $data['mata_pelajaran_id']);
+        $data['tenggat_waktu'] = Carbon::parse($data['tenggat_waktu'], config('app.local_timezone'))->utc();
         unset($data['file_lampiran']);
 
         if ($request->hasFile('file_lampiran')) {

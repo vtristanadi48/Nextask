@@ -12,6 +12,7 @@ use App\Models\TugasPelajaran;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\View\View as ViewContract;
@@ -93,7 +94,7 @@ class DashboardNavbarComposer
                 'title' => $title,
                 'role' => $grup->tipe === 'pribadi' ? $otherMember?->user?->role?->name : null,
                 'summary' => $summary,
-                'time' => $lastMessage?->created_at?->format('H:i'),
+                'time' => $lastMessage?->created_at?->copy()->setTimezone(config('app.local_timezone'))->format('H:i'),
                 'url' => route('chat.index', ['grup' => $grup->getKey()]),
                 'unread_count' => (int) $unreadCounts->get($grup->getKey(), 0),
             ];
@@ -241,7 +242,7 @@ class DashboardNavbarComposer
                 $items->push($this->notification(
                     $isNew ? 'Tugas baru: '.$task->judul : 'Tenggat tugas mendekat',
                     ($task->mataPelajaran?->nama_mapel ?? 'Mata pelajaran')
-                        .' | Tenggat '.$task->tenggat_waktu->format('d/m/Y H:i'),
+                        .' | Tenggat '.$task->deadlineInLocalTimezone()->format('d/m/Y H:i'),
                     route('siswa.pembelajaran', ['tab' => $tab, 'tugas_id' => $task->getKey()])
                         .'#tugas-'.$task->getKey(),
                     $eventAt,
@@ -322,7 +323,7 @@ class DashboardNavbarComposer
             'title' => $title,
             'body' => $body,
             'url' => $url,
-            'time' => $createdAt->format('d/m H:i'),
+            'time' => Carbon::instance($createdAt)->setTimezone(config('app.local_timezone'))->format('d/m H:i'),
             'timestamp' => $createdAt->getTimestamp(),
             'unread' => $lastReadAt === null || $createdAt->gt($lastReadAt),
         ];

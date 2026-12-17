@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 #[Fillable([
     'guru_profile_id',
@@ -27,6 +28,11 @@ class TugasPelajaran extends Model
             'tenggat_waktu' => 'datetime',
             'jumlah_anggota_kelompok' => 'integer',
         ];
+    }
+
+    public function deadlineInLocalTimezone(): Carbon
+    {
+        return $this->tenggat_waktu->copy()->setTimezone(config('app.local_timezone'));
     }
 
     public function guruProfile(): BelongsTo

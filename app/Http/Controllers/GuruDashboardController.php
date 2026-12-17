@@ -69,7 +69,7 @@ class GuruDashboardController extends Controller
             $dayNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
             $todaySchedule = JadwalPelajaran::query()
                 ->where('guru_profile_id', $guruProfile->getKey())
-                ->where('hari', $dayNames[now()->dayOfWeekIso])
+                ->where('hari', $dayNames[now(config('app.local_timezone'))->dayOfWeekIso])
                 ->with(['kelas', 'mataPelajaran'])
                 ->orderBy('jam_mulai')
                 ->first();
