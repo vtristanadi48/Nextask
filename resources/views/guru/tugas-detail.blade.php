@@ -14,7 +14,7 @@
             return str_replace(
                 ['<del>', '</del>'],
                 ['<u>', '</u>'],
-                \Illuminate\Support\Str::markdown($content, [
+                \Illuminate\Support\Str::markdown(\App\Support\MarkdownContent::normalizeInlineEmphasis($content), [
                     'html_input' => 'strip',
                     'allow_unsafe_links' => false,
                     'renderer' => ['soft_break' => '<br>'],

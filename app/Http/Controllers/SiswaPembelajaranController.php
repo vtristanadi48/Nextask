@@ -10,6 +10,7 @@ use App\Models\PengumpulanTugasAnggota;
 use App\Models\Semester;
 use App\Models\SiswaProfile;
 use App\Models\TugasPelajaran;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
@@ -68,6 +69,10 @@ class SiswaPembelajaranController extends Controller
         $tasks = collect();
         $taskSubmissions = collect();
         $groupMemberIdsByTask = collect();
+        $pinnedTaskIds = collect();
+        $pinnedTaskCount = $studentProfile?->kelas_id !== null
+            ? $this->countPinnedTasksForStudent($request->user(), $studentProfile, $activeSemester)
+            : 0;
         $evaluations = collect();
         $classmates = $kelas !== null && $studentProfile !== null
             ? $kelas->siswaProfiles()
@@ -99,6 +104,11 @@ class SiswaPembelajaranController extends Controller
                 ->get();
 
             if ($studentProfile !== null && $tasks->isNotEmpty()) {
+                $pinnedTaskIds = $request->user()->pinnedTasks()
+                    ->whereIn('tugas_pelajarans.id', $tasks->modelKeys())
+                    ->pluck('tugas_pelajarans.id')
+                    ->map(fn ($taskId): int => (int) $taskId);
+
                 $taskSubmissions = PengumpulanTugas::query()
                     ->whereIn('tugas_pelajaran_id', $tasks->pluck('id')->all())
                     ->where(function (Builder $query) use ($studentProfile): void {
@@ -157,10 +167,56 @@ class SiswaPembelajaranController extends Controller
             'individualTasks' => $tasks->where('jenis', 'individu')->values(),
             'groupTasks' => $tasks->where('jenis', 'kelompok')->values(),
             'taskSubmissions' => $taskSubmissions,
+            'pinnedTaskIds' => $pinnedTaskIds,
+            'pinnedTaskCount' => $pinnedTaskCount,
+            'maxPinnedTasks' => User::MAX_PINNED_TASKS,
             'classmates' => $classmates,
             'groupMemberIdsByTask' => $groupMemberIdsByTask,
             'evaluations' => $evaluations,
         ]);
+    }
+
+    public function pinTask(Request $request, TugasPelajaran $tugasPelajaran): RedirectResponse
+    {
+        $studentProfile = $this->studentProfile($request);
+        $this->authorizeTaskForStudent($studentProfile, $tugasPelajaran);
+        $user = $request->user();
+        $activeSemester = Semester::query()->where('is_active', true)->first();
+
+        $limitReached = DB::transaction(function () use ($user, $studentProfile, $activeSemester, $tugasPelajaran): bool {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
+            $alreadyPinned = $user->pinnedTasks()
+                ->where('tugas_pelajarans.id', $tugasPelajaran->getKey())
+                ->exists();
+
+            if (! $alreadyPinned && $this->countPinnedTasksForStudent($user, $studentProfile, $activeSemester) >= User::MAX_PINNED_TASKS) {
+                return true;
+            }
+
+            $user->pinnedTasks()->syncWithoutDetaching([$tugasPelajaran->getKey()]);
+
+            return false;
+        });
+
+        if ($limitReached) {
+            return $this->redirectToTaskCard($tugasPelajaran)
+                ->withErrors(['pin' => 'Maksimal 3 tugas dapat disematkan ke dashboard. Lepas pin tugas lain terlebih dahulu.']);
+        }
+
+        return $this->redirectToTaskCard($tugasPelajaran)
+            ->with('status', 'Tugas berhasil disematkan ke dashboard.');
+    }
+
+    public function unpinTask(Request $request, TugasPelajaran $tugasPelajaran): RedirectResponse
+    {
+        $studentProfile = $this->studentProfile($request);
+        $this->authorizeTaskForStudent($studentProfile, $tugasPelajaran);
+
+        $request->user()->pinnedTasks()->detach($tugasPelajaran->getKey());
+
+        return $this->redirectToTaskCard($tugasPelajaran)
+            ->with('status', 'Sematan tugas dihapus dari dashboard.');
     }
 
     public function downloadMaterial(Request $request, MateriAjar $materiAjar): StreamedResponse
@@ -399,6 +455,38 @@ class SiswaPembelajaranController extends Controller
         abort_if($studentProfile === null, 403, 'Profil siswa belum tersedia.');
 
         return $studentProfile;
+    }
+
+    private function authorizeTaskForStudent(SiswaProfile $studentProfile, TugasPelajaran $tugasPelajaran): void
+    {
+        abort_unless(
+            $studentProfile->kelas_id !== null
+                && (int) $tugasPelajaran->kelas_id === (int) $studentProfile->kelas_id,
+            404,
+        );
+    }
+
+    private function countPinnedTasksForStudent(User $user, SiswaProfile $studentProfile, ?Semester $activeSemester): int
+    {
+        return $user->pinnedTasks()
+            ->where('tugas_pelajarans.kelas_id', $studentProfile->kelas_id)
+            ->when($activeSemester !== null, fn (Builder $query): Builder => $query
+                ->where(fn (Builder $semesterQuery): Builder => $semesterQuery
+                    ->whereNull('tugas_pelajarans.semester_id')
+                    ->orWhere('tugas_pelajarans.semester_id', $activeSemester->getKey())))
+            ->count();
+    }
+
+    private function redirectToTaskCard(TugasPelajaran $tugasPelajaran): RedirectResponse
+    {
+        $tab = $tugasPelajaran->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas';
+        $url = route('siswa.pembelajaran', [
+            'tab' => $tab,
+            'mata_pelajaran_id' => $tugasPelajaran->mata_pelajaran_id,
+            'tugas_id' => $tugasPelajaran->getKey(),
+        ]);
+
+        return redirect()->to($url.'#tugas-'.$tugasPelajaran->getKey());
     }
 
     /**

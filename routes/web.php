@@ -219,6 +219,12 @@ Route::middleware(['auth', 'force.credentials.change'])->group(function () {
             Route::get('/pembelajaran/tugas/{tugasPelajaran}/lampiran', [SiswaPembelajaranController::class, 'downloadTaskAttachment'])
                 ->whereNumber('tugasPelajaran')
                 ->name('pembelajaran.tugas.attachment');
+            Route::put('/pembelajaran/tugas/{tugasPelajaran}/pin', [SiswaPembelajaranController::class, 'pinTask'])
+                ->whereNumber('tugasPelajaran')
+                ->name('pembelajaran.tugas.pin.store');
+            Route::delete('/pembelajaran/tugas/{tugasPelajaran}/pin', [SiswaPembelajaranController::class, 'unpinTask'])
+                ->whereNumber('tugasPelajaran')
+                ->name('pembelajaran.tugas.pin.destroy');
             Route::post('/pembelajaran/tugas/{tugasPelajaran}/pengumpulan', [SiswaPembelajaranController::class, 'submitTask'])
                 ->whereNumber('tugasPelajaran')
                 ->name('pembelajaran.tugas.submit');

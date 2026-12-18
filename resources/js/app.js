@@ -5,6 +5,46 @@ import grupChat from './grup-chat';
 window.Alpine = Alpine;
 Alpine.data('tokenChat', tokenChat);
 Alpine.data('grupChat', grupChat);
+Alpine.data('pinnedTaskCarousel', (totalSlides) => ({
+    activeSlide: 0,
+    totalSlides,
+    isPaused: false,
+    autoplayTimer: null,
+
+    init() {
+        if (this.totalSlides < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+        }
+
+        this.autoplayTimer = window.setInterval(() => {
+            if (!this.isPaused && !document.hidden) {
+                this.next();
+            }
+        }, 7000);
+    },
+
+    destroy() {
+        window.clearInterval(this.autoplayTimer);
+    },
+
+    prev() {
+        this.activeSlide = (this.activeSlide - 1 + this.totalSlides) % this.totalSlides;
+    },
+
+    next() {
+        this.activeSlide = (this.activeSlide + 1) % this.totalSlides;
+    },
+
+    goTo(index) {
+        if (index >= 0 && index < this.totalSlides) {
+            this.activeSlide = index;
+        }
+    },
+
+    pauseAutoplay() {
+        this.isPaused = true;
+    },
+}));
 
 document.addEventListener('DOMContentLoaded', () => {
     if (!window.__alpineStarted) {

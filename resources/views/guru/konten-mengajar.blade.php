@@ -29,7 +29,7 @@
             return str_replace(
                 ['<del>', '</del>'],
                 ['<u>', '</u>'],
-                \Illuminate\Support\Str::markdown($content, [
+                \Illuminate\Support\Str::markdown(\App\Support\MarkdownContent::normalizeInlineEmphasis($content), [
                     'html_input' => 'strip',
                     'allow_unsafe_links' => false,
                     'renderer' => ['soft_break' => '<br>'],
@@ -581,6 +581,18 @@
 
                 if (richTextEditor && richTextInput && richTextToolbar) {
                     const escapeRichTextText = (text) => text.replace(/([\\`*_{}\[\]()#+\-.!|<>~+])/g, '\\$1');
+                    const wrapInlineMarkdown = (content, delimiter) => {
+                        const leadingWhitespace = content.match(/^\s*/u)?.[0] ?? '';
+                        const trailingWhitespace = content.match(/\s*$/u)?.[0] ?? '';
+                        const formattedContent = content.slice(
+                            leadingWhitespace.length,
+                            content.length - trailingWhitespace.length,
+                        );
+
+                        return formattedContent
+                            ? `${leadingWhitespace}${delimiter}${formattedContent}${delimiter}${trailingWhitespace}`
+                            : content;
+                    };
                     const serializeRichTextNode = (node) => {
                         if (node.nodeType === Node.TEXT_NODE) {
                             return escapeRichTextText(node.nodeValue || '');
@@ -598,12 +610,12 @@
                                 return children.trim() ? `### ${children.trim()}\n\n` : '';
                             case 'STRONG':
                             case 'B':
-                                return children ? `**${children}**` : '';
+                                return wrapInlineMarkdown(children, '**');
                             case 'EM':
                             case 'I':
-                                return children ? `*${children}*` : '';
+                                return wrapInlineMarkdown(children, '*');
                             case 'U':
-                                return children ? `~~${children}~~` : '';
+                                return wrapInlineMarkdown(children, '~~');
                             case 'BR':
                                 return '  \n';
                             case 'UL':

@@ -1121,6 +1121,15 @@
     box-shadow: 0 16px 42px rgb(25 52 89 / 7%);
 }
 
+.student-task-panel-pinned {
+    display: block;
+}
+
+.student-task-panel-pinned .student-task-content {
+    width: 100%;
+    max-width: none;
+}
+
 .student-task-content {
     max-width: 510px;
 }

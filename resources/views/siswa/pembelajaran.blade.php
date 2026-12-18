@@ -109,7 +109,7 @@
                             </div>
                             @if ($material->deskripsi)
                                 <div class="max-w-none text-sm leading-relaxed text-slate-600 dark:text-slate-300 [&_a]:text-blue-700 [&_a]:underline [&_h1]:my-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-base [&_h2]:font-bold [&_h3]:my-3 [&_h3]:text-base [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:font-bold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 dark:[&_a]:text-blue-300">
-                                    {!! \Illuminate\Support\Str::markdown($material->deskripsi, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => '<br>']]) !!}
+                                    {!! \Illuminate\Support\Str::markdown(\App\Support\MarkdownContent::normalizeInlineEmphasis($material->deskripsi), ['html_input' => 'strip', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => '<br>']]) !!}
                                 </div>
                             @endif
                             <div class="mt-auto flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
@@ -142,6 +142,7 @@
                             $isLate = ! $isSubmitted && now()->greaterThan($task->tenggat_waktu);
                             $isLateSubmission = $submission?->waktu_kumpul !== null
                                 && $submission->waktu_kumpul->greaterThan($task->tenggat_waktu);
+                            $isPinned = $pinnedTaskIds->contains($task->getKey());
                             $isLeader = (int) $submission?->siswa_profile_id === (int) $studentProfile->getKey();
                             $canSubmit = ! $isGraded && ($submission === null || $isLeader);
                             $canEditSubmission = $isSubmitted && ! $isGraded && ($task->jenis !== 'kelompok' || $isLeader);
@@ -170,27 +171,49 @@
                                 ? (string) $oldStudentNote
                                 : ($submission?->catatan_siswa ?? '');
                         @endphp
-                        <article id="tugas-{{ $task->getKey() }}" class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div>
+                        <article id="tugas-{{ $task->getKey() }}" class="relative flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                            <div class="relative flex flex-col gap-3">
+                                <div class="min-w-0 pr-28">
                                     <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{{ $task->mataPelajaran?->nama_mapel ?? 'Mata pelajaran' }}</span>
                                     <h2 class="mt-3 text-lg font-bold text-slate-900 dark:text-slate-100">{{ $task->judul }}</h2>
                                     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Guru: {{ $task->guruProfile?->user?->name ?? 'Tidak diketahui' }}</p>
                                 </div>
-                                @if ($isGraded)
-                                    <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Sudah Dinilai</span>
-                                @elseif ($isRevision)
-                                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Perlu Revisi</span>
-                                @elseif ($isSubmitted)
-                                    <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">Menunggu Penilaian</span>
-                                @elseif ($isLate)
-                                    <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat</span>
-                                @else
-                                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Belum Dikerjakan</span>
-                                @endif
-                                @if ($isLateSubmission)
-                                    <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat Mengumpulkan</span>
-                                @endif
+                                <form class="absolute right-0 top-0" method="POST" action="{{ route($isPinned ? 'siswa.pembelajaran.tugas.pin.destroy' : 'siswa.pembelajaran.tugas.pin.store', $task) }}">
+                                    @csrf
+                                    @if ($isPinned)
+                                        @method('DELETE')
+                                    @else
+                                        @method('PUT')
+                                    @endif
+                                    <button
+                                        class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition {{ $isPinned ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800' }} {{ ! $isPinned && $pinnedTaskCount >= $maxPinnedTasks ? 'cursor-not-allowed opacity-60' : '' }}"
+                                        type="submit"
+                                        @disabled(! $isPinned && $pinnedTaskCount >= $maxPinnedTasks)
+                                        aria-label="{{ $isPinned ? 'Lepas pin dari dashboard' : ($pinnedTaskCount >= $maxPinnedTasks ? 'Batas maksimal pin tercapai' : 'Sematkan ke dashboard') }}"
+                                        title="{{ $isPinned ? 'Lepas pin dari dashboard' : ($pinnedTaskCount >= $maxPinnedTasks ? 'Batas maksimal pin tercapai' : 'Sematkan ke dashboard') }}"
+                                    >
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="m16 3 5 5-4 1-3 3-1 5-4-4-5 5m5-5 5-5" />
+                                        </svg>
+                                        {{ $isPinned ? 'Disematkan' : ($pinnedTaskCount >= $maxPinnedTasks ? 'Maks. '.$maxPinnedTasks.' pin' : 'Sematkan') }}
+                                    </button>
+                                </form>
+                                <div class="flex flex-wrap gap-2">
+                                    @if ($isGraded)
+                                        <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Sudah Dinilai</span>
+                                    @elseif ($isRevision)
+                                        <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Perlu Revisi</span>
+                                    @elseif ($isSubmitted)
+                                        <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200">Menunggu Penilaian</span>
+                                    @elseif ($isLate)
+                                        <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat</span>
+                                    @else
+                                        <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Belum Dikerjakan</span>
+                                    @endif
+                                    @if ($isLateSubmission)
+                                        <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat Mengumpulkan</span>
+                                    @endif
+                                </div>
                             </div>
 
                             <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
@@ -209,7 +232,7 @@
                                 </summary>
                                 <div class="flex flex-col gap-4 border-t border-slate-100 p-4 dark:border-slate-700">
                                     <div class="max-w-none text-sm leading-relaxed text-slate-700 dark:text-slate-300 [&_a]:text-blue-700 [&_a]:underline [&_h1]:my-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:my-3 [&_h2]:text-base [&_h2]:font-bold [&_h3]:my-3 [&_h3]:text-base [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_strong]:font-bold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 dark:[&_a]:text-blue-300">
-                                        {!! \Illuminate\Support\Str::markdown($task->instruksi, ['html_input' => 'strip', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => '<br>']]) !!}
+                                        {!! \Illuminate\Support\Str::markdown(\App\Support\MarkdownContent::normalizeInlineEmphasis($task->instruksi), ['html_input' => 'strip', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => '<br>']]) !!}
                                     </div>
                                     @if ($task->file_lampiran)
                                         <a class="w-fit text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ route('siswa.pembelajaran.tugas.attachment', $task) }}">Unduh lampiran soal dari guru</a>

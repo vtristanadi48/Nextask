@@ -143,7 +143,7 @@ class SiswaPembelajaranTest extends TestCase
             'mata_pelajaran_id' => $subject->getKey(),
             'jenis' => 'individu',
             'judul' => 'Tugas Version Control',
-            'instruksi' => "**Petunjuk pengerjaan**\n\n- Buat branch\n- Ajukan pull request",
+            'instruksi' => "**Petunjuk pengerjaan**\n\nFormat **PDF **atau DOCX.\n\n- Buat branch\n- Ajukan pull request",
             'tenggat_waktu' => now()->addDay(),
         ]);
 
@@ -151,9 +151,227 @@ class SiswaPembelajaranTest extends TestCase
             ->get(route('siswa.pembelajaran', ['tab' => 'tugas']))
             ->assertOk()
             ->assertSee('<strong>Petunjuk pengerjaan</strong>', false)
+            ->assertSee('<strong>PDF</strong> atau DOCX.', false)
             ->assertSee('<ul>', false)
             ->assertSee('<li>Buat branch</li>', false)
             ->assertSee('<li>Ajukan pull request</li>', false);
+    }
+
+    public function test_student_can_pin_individual_and_group_tasks_to_dashboard_and_unpin_them(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $studentProfile = $this->createStudent($kelas, '1234567890', 'Siswa');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        $individualTask = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas individu yang disematkan',
+            'instruksi' => 'Kerjakan sendiri.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+        $groupTask = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'kelompok',
+            'judul' => 'Tugas kelompok yang disematkan',
+            'instruksi' => 'Kerjakan bersama.',
+            'tenggat_waktu' => now()->addDays(2),
+            'jumlah_anggota_kelompok' => 3,
+        ]);
+
+        $this->actingAs($studentProfile->user)
+            ->get(route('siswa.pembelajaran', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('Sematkan ke dashboard')
+            ->assertSee('class="absolute right-0 top-0"', false);
+
+        $individualResponse = $this->put(route('siswa.pembelajaran.tugas.pin.store', $individualTask));
+
+        $individualResponse->assertRedirect(route('siswa.pembelajaran', [
+            'tab' => 'tugas',
+            'mata_pelajaran_id' => $subject->getKey(),
+            'tugas_id' => $individualTask->getKey(),
+        ]).'#tugas-'.$individualTask->getKey())
+            ->assertSessionHas('status', 'Tugas berhasil disematkan ke dashboard.');
+        $this->assertDatabaseHas('tugas_pelajaran_pins', [
+            'user_id' => $studentProfile->user_id,
+            'tugas_pelajaran_id' => $individualTask->getKey(),
+        ]);
+
+        $this->get(route('siswa.pembelajaran', ['tab' => 'tugas-kelompok']))
+            ->assertOk()
+            ->assertSee('Sematkan ke dashboard');
+        $this->put(route('siswa.pembelajaran.tugas.pin.store', $groupTask))
+            ->assertSessionHas('status', 'Tugas berhasil disematkan ke dashboard.');
+
+        $dashboard = $this->get(route('siswa.dashboard'));
+        $dashboard->assertOk()
+            ->assertSee('Tugas individu yang disematkan')
+            ->assertSee('Tugas kelompok yang disematkan')
+            ->assertSee('Tugas yang disematkan')
+            ->assertSee('Kerjakan sendiri.')
+            ->assertSee('Kerjakan bersama.')
+            ->assertSee('student-task-panel-pinned', false)
+            ->assertSee('class="relative mt-5 w-full"', false)
+            ->assertSee('x-data="pinnedTaskCarousel(2)"', false)
+            ->assertSee('x-on:click.stop="prev()"', false)
+            ->assertSee('x-on:click.stop="next()"', false)
+            ->assertSee('goTo(0)', false)
+            ->assertSee('goTo(1)', false);
+
+        $otherStudent = $this->createStudent($kelas, '1234567891', 'Siswa Lain');
+        $this->actingAs($otherStudent->user)
+            ->get(route('siswa.dashboard'))
+            ->assertOk()
+            ->assertViewHas('pinnedTasks', fn ($pinnedTasks): bool => $pinnedTasks->isEmpty());
+
+        $this->actingAs($studentProfile->user)
+            ->delete(route('siswa.pembelajaran.tugas.pin.destroy', $individualTask))
+            ->assertSessionHas('status', 'Sematan tugas dihapus dari dashboard.');
+        $this->assertDatabaseMissing('tugas_pelajaran_pins', [
+            'user_id' => $studentProfile->user_id,
+            'tugas_pelajaran_id' => $individualTask->getKey(),
+        ]);
+
+        $this->get(route('siswa.dashboard'))
+            ->assertOk()
+            ->assertViewHas('pinnedTasks', fn ($pinnedTasks): bool => $pinnedTasks->modelKeys() === [$groupTask->getKey()])
+            ->assertSee('Kerjakan bersama.')
+            ->assertSee('x-data="pinnedTaskCarousel(1)"', false)
+            ->assertDontSee('x-on:click.stop="prev()"', false)
+            ->assertDontSee('goTo(0)', false);
+    }
+
+    public function test_student_cannot_pin_more_than_three_tasks(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $studentProfile = $this->createStudent($kelas, '1234567890', 'Siswa');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        $tasks = [];
+
+        foreach ([1, 2, 3, 4] as $number) {
+            $tasks[] = TugasPelajaran::query()->create([
+                'guru_profile_id' => $teacherProfile->getKey(),
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+                'jenis' => 'individu',
+                'judul' => "Tugas {$number}",
+                'instruksi' => 'Kerjakan.',
+                'tenggat_waktu' => now()->addDay(),
+            ]);
+        }
+
+        $this->actingAs($studentProfile->user);
+
+        foreach ([$tasks[0], $tasks[1], $tasks[2]] as $task) {
+            $this->put(route('siswa.pembelajaran.tugas.pin.store', $task))
+                ->assertSessionHas('status', 'Tugas berhasil disematkan ke dashboard.');
+        }
+
+        $this->put(route('siswa.pembelajaran.tugas.pin.store', $tasks[0]))
+            ->assertSessionHas('status', 'Tugas berhasil disematkan ke dashboard.');
+
+        $this->put(route('siswa.pembelajaran.tugas.pin.store', $tasks[3]))
+            ->assertSessionHasErrors([
+                'pin' => 'Maksimal 3 tugas dapat disematkan ke dashboard. Lepas pin tugas lain terlebih dahulu.',
+            ]);
+        $this->assertDatabaseMissing('tugas_pelajaran_pins', [
+            'user_id' => $studentProfile->user_id,
+            'tugas_pelajaran_id' => $tasks[3]->getKey(),
+        ]);
+        $this->assertDatabaseCount('tugas_pelajaran_pins', 3);
+
+        $this->get(route('siswa.pembelajaran', ['tab' => 'tugas']))
+            ->assertOk()
+            ->assertSee('Maks. 3 pin')
+            ->assertSee('disabled', false);
+
+        $studentProfile->user->pinnedTasks()->syncWithoutDetaching([$tasks[3]->getKey()]);
+
+        $this->get(route('siswa.dashboard'))
+            ->assertOk()
+            ->assertViewHas('pinnedTasks', fn ($pinnedTasks): bool => $pinnedTasks->count() === 3);
+    }
+
+    public function test_student_cannot_pin_a_task_from_another_class(): void
+    {
+        $studentClass = $this->createClass('X RPL 1');
+        $otherClass = $this->createClass('X RPL 2');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $studentProfile = $this->createStudent($studentClass, '1234567890', 'Siswa');
+        $otherClassTask = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $otherClass->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas kelas lain',
+            'instruksi' => 'Jangan dibuka siswa lain.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($studentProfile->user)
+            ->put(route('siswa.pembelajaran.tugas.pin.store', $otherClassTask))
+            ->assertNotFound();
+
+        $this->assertDatabaseMissing('tugas_pelajaran_pins', [
+            'user_id' => $studentProfile->user_id,
+            'tugas_pelajaran_id' => $otherClassTask->getKey(),
+        ]);
+    }
+
+    public function test_non_student_cannot_pin_a_task(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $teacher = $teacherProfile->user;
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas',
+            'instruksi' => 'Kerjakan.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($teacher)
+            ->put(route('siswa.pembelajaran.tugas.pin.store', $task))
+            ->assertForbidden();
+
+        $this->assertDatabaseEmpty('tugas_pelajaran_pins');
+    }
+
+    public function test_guest_cannot_pin_a_task(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $task = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas',
+            'instruksi' => 'Kerjakan.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->put(route('siswa.pembelajaran.tugas.pin.store', $task))
+            ->assertRedirect(route('login'));
+
+        $this->assertDatabaseEmpty('tugas_pelajaran_pins');
     }
 
     public function test_student_can_open_exam_tab_when_a_published_exam_exists(): void

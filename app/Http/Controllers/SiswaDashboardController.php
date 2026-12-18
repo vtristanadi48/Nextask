@@ -7,6 +7,7 @@ use App\Models\JadwalPelajaran;
 use App\Models\PengumpulanTugas;
 use App\Models\Semester;
 use App\Models\TugasPelajaran;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -31,6 +32,21 @@ class SiswaDashboardController extends Controller
                 ->with('mataPelajaran')
                 ->orderBy('tenggat_waktu')
                 ->orderBy('id')
+                ->get();
+        }
+
+        $pinnedTasks = collect();
+        if ($studentProfile?->kelas_id !== null) {
+            $pinnedTasks = $user->pinnedTasks()
+                ->where('tugas_pelajarans.kelas_id', $studentProfile->kelas_id)
+                ->when($activeSemesterId !== null, fn (Builder $query): Builder => $query
+                    ->where(fn (Builder $semesterQuery): Builder => $semesterQuery
+                        ->whereNull('tugas_pelajarans.semester_id')
+                        ->orWhere('tugas_pelajarans.semester_id', $activeSemesterId)))
+                ->with(['mataPelajaran', 'guruProfile.user'])
+                ->orderBy('tugas_pelajarans.tenggat_waktu')
+                ->orderBy('tugas_pelajarans.id')
+                ->limit(User::MAX_PINNED_TASKS)
                 ->get();
         }
 
@@ -66,6 +82,7 @@ class SiswaDashboardController extends Controller
 
         return view('siswa.dashboard', [
             'nextTask' => $unsubmittedTasks->first(),
+            'pinnedTasks' => $pinnedTasks,
             'totalActiveTasks' => $tasks->count(),
             'unsubmittedTaskCount' => $unsubmittedTasks->count(),
             'submittedTaskCount' => $submittedTaskIds->count(),

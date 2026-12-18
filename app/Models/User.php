@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -18,6 +19,8 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    public const MAX_PINNED_TASKS = 3;
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -62,6 +65,12 @@ class User extends Authenticatable
     public function siswaProfile(): HasOne
     {
         return $this->hasOne(SiswaProfile::class);
+    }
+
+    public function pinnedTasks(): BelongsToMany
+    {
+        return $this->belongsToMany(TugasPelajaran::class, 'tugas_pelajaran_pins', 'user_id', 'tugas_pelajaran_id')
+            ->withTimestamps();
     }
 
     public function bantuanTokens(): HasMany
