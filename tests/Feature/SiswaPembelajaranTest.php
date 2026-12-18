@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Evaluasi;
 use App\Models\GuruKelasMapel;
 use App\Models\GuruProfile;
+use App\Models\HasilEvaluasi;
 use App\Models\Jurusan;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
@@ -467,6 +468,64 @@ class SiswaPembelajaranTest extends TestCase
             ->assertOk()
             ->assertSee('Ujian Matematika')
             ->assertSee('Kerjakan Sekarang');
+    }
+
+    public function test_expired_exam_shows_as_overdue_instead_of_resumable(): void
+    {
+        $this->travelTo(now()->setTime(16, 17));
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $subject] = $this->createTeacherAndSubject();
+        $student = $this->createStudent($kelas, '1234567890', 'Siswa');
+        GuruKelasMapel::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+        ]);
+        $exam = Evaluasi::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'kategori' => 'ujian',
+            'judul' => 'Ujian yang telah berakhir',
+            'deskripsi' => 'Ujian semester.',
+            'waktu_mulai' => now()->subDays(2),
+            'waktu_selesai' => now()->setTime(16, 0),
+            'durasi_menit' => 90,
+            'status_publikasi' => 'terbit',
+            'tampilkan_nilai' => true,
+            'tampilkan_pembahasan' => true,
+        ]);
+        HasilEvaluasi::query()->create([
+            'evaluasi_id' => $exam->getKey(),
+            'siswa_profile_id' => $student->getKey(),
+            'waktu_mulai' => now()->subMinutes(10),
+            'status' => 'sedang_dikerjakan',
+        ]);
+        $expiredExamWithoutAttempt = Evaluasi::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $subject->getKey(),
+            'kategori' => 'ujian',
+            'judul' => 'Ujian terlewat tanpa attempt',
+            'deskripsi' => 'Ujian semester.',
+            'waktu_mulai' => now()->subDays(2),
+            'waktu_selesai' => now()->setTime(16, 0),
+            'durasi_menit' => 90,
+            'status_publikasi' => 'terbit',
+            'tampilkan_nilai' => true,
+            'tampilkan_pembahasan' => true,
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('siswa.pembelajaran', ['tab' => 'ujian']))
+            ->assertOk()
+            ->assertSee('Terlambat')
+            ->assertSee('Ujian terlewat tanpa attempt')
+            ->assertSee('Lihat Hasil')
+            ->assertDontSee('Lanjutkan Ujian')
+            ->assertDontSee('Kerjakan Sekarang')
+            ->assertDontSee('href="'.route('siswa.ujian.kerjakan', $exam).'"', false)
+            ->assertDontSee('href="'.route('siswa.ujian.kerjakan', $expiredExamWithoutAttempt).'"', false);
     }
 
     public function test_only_students_can_open_the_learning_page(): void

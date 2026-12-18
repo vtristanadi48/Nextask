@@ -119,6 +119,30 @@ class SiswaUjianTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_expired_active_attempt_is_finalized_instead_of_resumed(): void
+    {
+        $this->travelTo(now()->setTime(16, 17));
+        [$student, $kelas, $teacherProfile, $subject] = $this->createExamContext();
+        $exam = $this->createExam($kelas, $teacherProfile, $subject);
+        $exam->update([
+            'waktu_mulai' => now()->subDays(2),
+            'waktu_selesai' => now()->setTime(16, 0),
+        ]);
+        $this->createQuestion($exam, SoalEvaluasi::TIPE_PILIHAN_GANDA, ['A'], 10);
+        $attempt = HasilEvaluasi::query()->create([
+            'evaluasi_id' => $exam->getKey(),
+            'siswa_profile_id' => $student->getKey(),
+            'waktu_mulai' => now()->subMinutes(10),
+            'status' => 'sedang_dikerjakan',
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('siswa.ujian.kerjakan', $exam))
+            ->assertRedirect(route('siswa.ujian.hasil', $exam));
+
+        $this->assertSame('selesai', $attempt->refresh()->status);
+    }
+
     public function test_invalid_nested_multi_choice_answers_are_rejected_without_submitting(): void
     {
         $this->travelTo(now()->setTime(10, 0));

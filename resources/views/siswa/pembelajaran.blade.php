@@ -383,8 +383,14 @@
                             $attempt = $evaluation->hasilEvaluasis->first();
                             $isAttemptComplete = $attempt && $attempt->status !== 'sedang_dikerjakan';
                             $isNotStarted = now()->lessThan($evaluation->waktu_mulai);
-                            $isScheduleEnded = now()->greaterThan($evaluation->waktu_selesai);
-                            $canStart = ! $isNotStarted && ! $isScheduleEnded;
+                            $isScheduleEnded = now()->greaterThanOrEqualTo($evaluation->waktu_selesai);
+                            $attemptDurationDeadline = $attempt?->status === 'sedang_dikerjakan'
+                                ? $attempt->waktu_mulai->copy()->addMinutes($evaluation->durasi_menit)
+                                : null;
+                            $isAttemptExpired = $attemptDurationDeadline !== null
+                                && ($isScheduleEnded || now()->greaterThanOrEqualTo($attemptDurationDeadline));
+                            $isOverdue = ! $isAttemptComplete && ($isScheduleEnded || $isAttemptExpired);
+                            $canStart = ! $isNotStarted && ! $isOverdue;
                             $localStart = $evaluation->waktu_mulai->copy()->setTimezone(config('app.local_timezone'));
                             $localEnd = $evaluation->waktu_selesai->copy()->setTimezone(config('app.local_timezone'));
                         @endphp
@@ -395,8 +401,10 @@
                                     <h2 class="mt-3 text-lg font-bold text-slate-900 dark:text-slate-100">{{ $evaluation->judul }}</h2>
                                     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Guru: {{ $evaluation->guruProfile?->user?->name ?? 'Tidak diketahui' }}</p>
                                 </div>
-                                @if ($isAttemptComplete || $isScheduleEnded)
+                                @if ($isAttemptComplete)
                                     <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">Selesai</span>
+                                @elseif ($isOverdue)
+                                    <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">Terlambat</span>
                                 @elseif ($isNotStarted)
                                     <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Belum Mulai</span>
                                 @else
@@ -404,10 +412,12 @@
                                 @endif
                             </div>
                             <p class="text-sm text-slate-600 dark:text-slate-300">Jadwal: {{ $localStart->format('d/m/Y H:i') }} – {{ $localEnd->format('d/m/Y H:i') }} · Durasi {{ $evaluation->durasi_menit }} menit</p>
-                            @if ($isAttemptComplete)
+                            @if ($isAttemptComplete || $isAttemptExpired)
                                 <a class="w-fit rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-slate-800" href="{{ route('siswa.ujian.hasil', $evaluation) }}">Lihat Hasil</a>
-                            @elseif ($canStart || ($attempt && $attempt->status === 'sedang_dikerjakan'))
+                            @elseif ($canStart)
                                 <a class="w-fit rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800" href="{{ route('siswa.ujian.kerjakan', $evaluation) }}">{{ $attempt ? 'Lanjutkan Ujian' : 'Kerjakan Sekarang' }}</a>
+                            @elseif ($isOverdue)
+                                <p class="text-sm text-rose-700 dark:text-rose-300">Waktu ujian telah berakhir dan tidak dapat dikerjakan lagi.</p>
                             @else
                                 <p class="text-sm text-slate-500 dark:text-slate-400">Ujian belum dapat dikerjakan.</p>
                             @endif
