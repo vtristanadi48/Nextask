@@ -157,6 +157,65 @@ class SiswaPembelajaranTest extends TestCase
             ->assertSee('<li>Ajukan pull request</li>', false);
     }
 
+    public function test_task_id_opens_the_task_without_filtering_other_subjects(): void
+    {
+        $kelas = $this->createClass('X RPL 1');
+        [$teacherProfile, $firstSubject] = $this->createTeacherAndSubject();
+        $secondSubject = MataPelajaran::query()->create([
+            'kode_mapel' => 'FIS'.random_int(100, 999),
+            'nama_mapel' => 'Fisika',
+        ]);
+        $student = $this->createStudent($kelas, '1234567890', 'Siswa');
+
+        foreach ([$firstSubject, $secondSubject] as $subject) {
+            GuruKelasMapel::query()->create([
+                'guru_profile_id' => $teacherProfile->getKey(),
+                'kelas_id' => $kelas->getKey(),
+                'mata_pelajaran_id' => $subject->getKey(),
+            ]);
+        }
+
+        $firstTask = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $firstSubject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas Matematika',
+            'instruksi' => 'Kerjakan soal matematika.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+        $secondTask = TugasPelajaran::query()->create([
+            'guru_profile_id' => $teacherProfile->getKey(),
+            'kelas_id' => $kelas->getKey(),
+            'mata_pelajaran_id' => $secondSubject->getKey(),
+            'jenis' => 'individu',
+            'judul' => 'Tugas Fisika',
+            'instruksi' => 'Kerjakan soal fisika.',
+            'tenggat_waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('siswa.pembelajaran', [
+                'tab' => 'tugas',
+                'tugas_id' => $firstTask->getKey(),
+            ]))
+            ->assertOk()
+            ->assertViewHas('selectedSubjectId', null)
+            ->assertViewHas('individualTasks', fn ($tasks): bool => $tasks->count() === 2)
+            ->assertSee('id="tugas-'.$firstTask->getKey().'"', false)
+            ->assertSee('id="tugas-'.$secondTask->getKey().'"', false);
+
+        $this->get(route('siswa.pembelajaran', [
+            'tab' => 'tugas',
+            'mata_pelajaran_id' => $firstSubject->getKey(),
+        ]))
+            ->assertOk()
+            ->assertViewHas('selectedSubjectId', $firstSubject->getKey())
+            ->assertViewHas('individualTasks', fn ($tasks): bool => $tasks->modelKeys() === [$firstTask->getKey()])
+            ->assertSee('id="tugas-'.$firstTask->getKey().'"', false)
+            ->assertDontSee('id="tugas-'.$secondTask->getKey().'"', false);
+    }
+
     public function test_student_can_pin_individual_and_group_tasks_to_dashboard_and_unpin_them(): void
     {
         $kelas = $this->createClass('X RPL 1');
@@ -195,11 +254,7 @@ class SiswaPembelajaranTest extends TestCase
 
         $individualResponse = $this->put(route('siswa.pembelajaran.tugas.pin.store', $individualTask));
 
-        $individualResponse->assertRedirect(route('siswa.pembelajaran', [
-            'tab' => 'tugas',
-            'mata_pelajaran_id' => $subject->getKey(),
-            'tugas_id' => $individualTask->getKey(),
-        ]).'#tugas-'.$individualTask->getKey())
+        $individualResponse->assertRedirect(route('siswa.pembelajaran', ['tab' => 'tugas']))
             ->assertSessionHas('status', 'Tugas berhasil disematkan ke dashboard.');
         $this->assertDatabaseHas('tugas_pelajaran_pins', [
             'user_id' => $studentProfile->user_id,
@@ -210,6 +265,7 @@ class SiswaPembelajaranTest extends TestCase
             ->assertOk()
             ->assertSee('Sematkan ke dashboard');
         $this->put(route('siswa.pembelajaran.tugas.pin.store', $groupTask))
+            ->assertRedirect(route('siswa.pembelajaran', ['tab' => 'tugas-kelompok']))
             ->assertSessionHas('status', 'Tugas berhasil disematkan ke dashboard.');
 
         $dashboard = $this->get(route('siswa.dashboard'));
@@ -225,7 +281,13 @@ class SiswaPembelajaranTest extends TestCase
             ->assertSee('x-on:click.stop="prev()"', false)
             ->assertSee('x-on:click.stop="next()"', false)
             ->assertSee('goTo(0)', false)
-            ->assertSee('goTo(1)', false);
+            ->assertSee('goTo(1)', false)
+            ->assertSee('x-on:mouseenter="isHovered = true; stopAutoplay()"', false)
+            ->assertSee('x-on:mouseleave="isHovered = false; startAutoplay()"', false)
+            ->assertSee('href="'.e(route('siswa.pembelajaran', [
+                'tab' => 'tugas',
+                'tugas_id' => $individualTask->getKey(),
+            ]).'#tugas-'.$individualTask->getKey()).'"', false);
 
         $otherStudent = $this->createStudent($kelas, '1234567891', 'Siswa Lain');
         $this->actingAs($otherStudent->user)
@@ -235,6 +297,7 @@ class SiswaPembelajaranTest extends TestCase
 
         $this->actingAs($studentProfile->user)
             ->delete(route('siswa.pembelajaran.tugas.pin.destroy', $individualTask))
+            ->assertRedirect(route('siswa.pembelajaran', ['tab' => 'tugas']))
             ->assertSessionHas('status', 'Sematan tugas dihapus dari dashboard.');
         $this->assertDatabaseMissing('tugas_pelajaran_pins', [
             'user_id' => $studentProfile->user_id,
@@ -443,7 +506,6 @@ class SiswaPembelajaranTest extends TestCase
             ])
             ->assertRedirect(route('siswa.pembelajaran', [
                 'tab' => 'tugas-kelompok',
-                'mata_pelajaran_id' => $subject->getKey(),
             ]));
 
         $submission = PengumpulanTugas::query()->sole();

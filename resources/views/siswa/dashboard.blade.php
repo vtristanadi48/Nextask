@@ -19,10 +19,10 @@
                             <div
                                 class="relative mt-5 w-full"
                                 x-data="pinnedTaskCarousel({{ $pinnedTasks->count() }})"
-                                x-on:mouseenter="pauseAutoplay()"
-                                x-on:mouseleave="isPaused = $el.contains(document.activeElement)"
-                                x-on:focusin="pauseAutoplay()"
-                                x-on:focusout="if (!$el.contains($event.relatedTarget)) isPaused = $el.matches(':hover')"
+                                x-on:mouseenter="isHovered = true; stopAutoplay()"
+                                x-on:mouseleave="isHovered = false; startAutoplay()"
+                                x-on:focusin="isFocused = true; stopAutoplay()"
+                                x-on:focusout="if (!$el.contains($event.relatedTarget)) { isFocused = false; startAutoplay() }"
                                 x-on:keydown.arrow-left.prevent="prev()"
                                 x-on:keydown.arrow-right.prevent="next()"
                                 role="region"
@@ -55,7 +55,6 @@
                                                         class="inline-flex shrink-0 items-center justify-center rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-800"
                                                         href="{{ route('siswa.pembelajaran', [
                                                             'tab' => $pinnedTask->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas',
-                                                            'mata_pelajaran_id' => $pinnedTask->mata_pelajaran_id,
                                                             'tugas_id' => $pinnedTask->getKey(),
                                                         ]) }}#tugas-{{ $pinnedTask->getKey() }}"
                                                     >Buka tugas</a>

@@ -200,11 +200,11 @@ class SiswaPembelajaranController extends Controller
         });
 
         if ($limitReached) {
-            return $this->redirectToTaskCard($tugasPelajaran)
+            return $this->redirectToTaskList($tugasPelajaran)
                 ->withErrors(['pin' => 'Maksimal 3 tugas dapat disematkan ke dashboard. Lepas pin tugas lain terlebih dahulu.']);
         }
 
-        return $this->redirectToTaskCard($tugasPelajaran)
+        return $this->redirectToTaskList($tugasPelajaran)
             ->with('status', 'Tugas berhasil disematkan ke dashboard.');
     }
 
@@ -215,7 +215,7 @@ class SiswaPembelajaranController extends Controller
 
         $request->user()->pinnedTasks()->detach($tugasPelajaran->getKey());
 
-        return $this->redirectToTaskCard($tugasPelajaran)
+        return $this->redirectToTaskList($tugasPelajaran)
             ->with('status', 'Sematan tugas dihapus dari dashboard.');
     }
 
@@ -444,7 +444,6 @@ class SiswaPembelajaranController extends Controller
         return redirect()
             ->route('siswa.pembelajaran', [
                 'tab' => $tugasPelajaran->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas',
-                'mata_pelajaran_id' => $tugasPelajaran->mata_pelajaran_id,
             ])
             ->with('status', 'Jawaban tugas berhasil disimpan dan menunggu penilaian guru.');
     }
@@ -477,16 +476,11 @@ class SiswaPembelajaranController extends Controller
             ->count();
     }
 
-    private function redirectToTaskCard(TugasPelajaran $tugasPelajaran): RedirectResponse
+    private function redirectToTaskList(TugasPelajaran $tugasPelajaran): RedirectResponse
     {
-        $tab = $tugasPelajaran->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas';
-        $url = route('siswa.pembelajaran', [
-            'tab' => $tab,
-            'mata_pelajaran_id' => $tugasPelajaran->mata_pelajaran_id,
-            'tugas_id' => $tugasPelajaran->getKey(),
+        return redirect()->route('siswa.pembelajaran', [
+            'tab' => $tugasPelajaran->jenis === 'kelompok' ? 'tugas-kelompok' : 'tugas',
         ]);
-
-        return redirect()->to($url.'#tugas-'.$tugasPelajaran->getKey());
     }
 
     /**

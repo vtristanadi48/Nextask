@@ -8,41 +8,66 @@ Alpine.data('grupChat', grupChat);
 Alpine.data('pinnedTaskCarousel', (totalSlides) => ({
     activeSlide: 0,
     totalSlides,
-    isPaused: false,
+    isHovered: false,
+    isFocused: false,
     autoplayTimer: null,
 
     init() {
-        if (this.totalSlides < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        this.startAutoplay();
+    },
+
+    destroy() {
+        this.stopAutoplay();
+    },
+
+    stopAutoplay() {
+        if (this.autoplayTimer !== null) {
+            window.clearInterval(this.autoplayTimer);
+            this.autoplayTimer = null;
+        }
+    },
+
+    startAutoplay() {
+        this.stopAutoplay();
+
+        if (
+            this.totalSlides <= 1
+            || this.isHovered
+            || this.isFocused
+            || document.hidden
+            || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
             return;
         }
 
         this.autoplayTimer = window.setInterval(() => {
-            if (!this.isPaused && !document.hidden) {
-                this.next();
+            if (!document.hidden) {
+                this.next(false);
             }
-        }, 7000);
+        }, 5000);
     },
 
-    destroy() {
-        window.clearInterval(this.autoplayTimer);
-    },
-
-    prev() {
+    prev(resetAutoplay = true) {
         this.activeSlide = (this.activeSlide - 1 + this.totalSlides) % this.totalSlides;
+
+        if (resetAutoplay) {
+            this.startAutoplay();
+        }
     },
 
-    next() {
+    next(resetAutoplay = true) {
         this.activeSlide = (this.activeSlide + 1) % this.totalSlides;
+
+        if (resetAutoplay) {
+            this.startAutoplay();
+        }
     },
 
     goTo(index) {
         if (index >= 0 && index < this.totalSlides) {
             this.activeSlide = index;
+            this.startAutoplay();
         }
-    },
-
-    pauseAutoplay() {
-        this.isPaused = true;
     },
 }));
 
