@@ -46,12 +46,8 @@
                 margin-bottom: 8px;
             }
 
-            .school-name {
-                font-size: 9pt;
-                font-weight: 700;
-            }
-
             .heading-main {
+                grid-column: 2;
                 text-align: center;
             }
 
@@ -60,11 +56,8 @@
                 margin: 0 0 4px;
             }
 
-            .school-subtitle {
-                font-size: 9pt;
-            }
-
             .heading-side {
+                grid-column: 3;
                 text-align: right;
             }
 
@@ -276,10 +269,8 @@
 
         @if ($kelas)
             <header class="heading">
-                <div class="school-name">{{ config('app.name') }}</div>
                 <div class="heading-main">
                     <h1>Jadwal: {{ $kelas->nama_kelas }}</h1>
-                    <div class="school-subtitle">{{ config('app.name') }}</div>
                 </div>
                 <div class="heading-side">
                     {{ $kelas->waliKelas?->user?->name ? 'Wali kelas: '.$kelas->waliKelas->user->name : '' }}
