@@ -91,8 +91,6 @@ try {
 const applyTheme = (isDark) => {
     document.documentElement.classList.toggle('dark', isDark);
     themeToggle?.setAttribute('aria-checked', String(isDark));
-    document.querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', isDark ? '#0b1220' : '#f5f8fc');
 };
 
 applyTheme(isDarkMode);

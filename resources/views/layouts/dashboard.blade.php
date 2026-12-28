@@ -3,7 +3,12 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="theme-color" content="#f5f8fc">
+        <meta name="theme-color" content="#0f172a">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="Nextask">
+        <meta name="mobile-web-app-capable" content="yes">
+        <link rel="manifest" href="{{ asset('manifest.json') }}">
+        <link rel="apple-touch-icon" href="{{ asset('icons/icon-192x192.png') }}">
         <title>@yield('title', 'Dashboard - Nextask')</title>
         <script>
             try {
@@ -115,5 +120,6 @@
                 </section>
             </div>
         @endif
+        @include('components.pwa-registration')
     </body>
 </html>

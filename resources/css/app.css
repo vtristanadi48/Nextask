@@ -493,6 +493,7 @@
 
 .dashboard-page {
     min-height: 100vh;
+    overflow-x: clip;
     background:
         radial-gradient(ellipse at 92% 4%, rgb(126 224 192 / 12%), transparent 25%),
         #f5f8fc;
