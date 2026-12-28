@@ -11,7 +11,7 @@
         <main class="login-layout">
             <section class="login-brand-panel" aria-label="Tentang Nextask">
                 <a class="login-brand" href="{{ route('login') }}" aria-label="Nextask, masuk">
-                    <img class="login-brand-logo" src="{{ asset('images/brand/logo-teks-kanan.svg') }}" alt="">
+                    <img class="login-brand-logo" src="{{ asset('images/brand/logo.svg') }}" alt="">
                     <span>Nextask</span>
                 </a>
 

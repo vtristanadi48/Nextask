@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="icon-title">
+    <title id="icon-title">Ikon Nextask</title>
+    <defs>
+        <linearGradient id="nextask-blue" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#09265E"/>
+            <stop offset="0.5" stop-color="#0D47A1"/>
+            <stop offset="1" stop-color="#1873F7"/>
+        </linearGradient>
+    </defs>
+    <rect width="512" height="512" rx="112" fill="#fff"/>
+    <svg x="131" y="116" width="250" height="280" viewBox="310 410 264 296" preserveAspectRatio="xMidYMid meet">
+        <g transform="translate(0 1116) scale(0.1 -0.1)" fill="url(#nextask-blue)">
+            <path d="M5213 6673 l-253 -125 -1 -572 c-1 -314 -4 -604 -8 -644 l-6 -74 -74 104 c-71 97 -289 395 -696 949 -99 135 -207 284 -240 332 l-60 86 -251 0 -251 1 -5 -217 c-10 -398 -9 -2153 0 -2153 5 0 125 56 266 125 l256 125 2 641 3 641 331 -449 c181 -246 422 -575 535 -730 l204 -282 251 0 251 -1 7 92 c9 128 8 2278 -1 2277 -5 0 -122 -57 -260 -126z"/>
+        </g>
+    </svg>
+</svg>
